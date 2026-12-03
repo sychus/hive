@@ -6,6 +6,7 @@ import { projectLabel } from "../lib/project";
 import { ACTIVITY_STYLE, needsYou, permissionStyle } from "../lib/status";
 import { TrashIcon } from "./DeleteSessionDialog";
 import { LimitsCard } from "./LimitsCard";
+import { NotifyToggle } from "./NotifyToggle";
 
 export const FILTER = { ALL: "all", WAITING: "waiting", WORKING: "working" } as const;
 export type Filter = (typeof FILTER)[keyof typeof FILTER];
@@ -27,15 +28,18 @@ function SessionRow({ s, selected, onSelect, onDelete, now }: RowProps) {
   return (
     <div className="group relative">
       <RowButton s={s} selected={selected} onSelect={onSelect} now={now} />
-      <button
-        type="button"
-        onClick={onDelete}
-        aria-label={`Delete session ${s.name}`}
-        title="Delete session"
-        className="absolute right-2 bottom-2 flex size-8 items-center justify-center rounded-lg text-red-400 opacity-0 hover:bg-red-500/15 hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
-      >
-        <TrashIcon />
-      </button>
+      <div className="absolute right-2 bottom-2 flex items-center gap-0.5">
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Delete session ${s.name}`}
+          title="Delete session"
+          className="flex size-8 items-center justify-center rounded-lg text-red-400 opacity-0 hover:bg-red-500/15 hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
+        >
+          <TrashIcon />
+        </button>
+        <NotifyToggle s={s} compact />
+      </div>
     </div>
   );
 }

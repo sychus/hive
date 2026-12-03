@@ -35,6 +35,7 @@ export const config = {
     auditFile: join(dataDir, "audit.jsonl"),
     hookAuthFile: join(dataDir, "hook-auth.json"),
     hiddenFile: join(dataDir, "hidden.json"),
+    watchedFile: join(dataDir, "watched.json"),
   },
 } as const;
 

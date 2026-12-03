@@ -74,6 +74,40 @@ export class HiddenStore {
   }
 }
 
+/** Sessions with desktop notifications turned on (the per-session checkbox). Persisted atomically. */
+export class WatchStore {
+  private watched = new Set<string>();
+  private loaded = false;
+
+  constructor(private readonly path: string) {}
+
+  private async load(): Promise<void> {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const raw: unknown = JSON.parse(await readFile(this.path, "utf8"));
+      if (Array.isArray(raw)) for (const id of raw) if (typeof id === "string") this.watched.add(id);
+    } catch {
+      // nothing watched yet
+    }
+  }
+
+  async has(sessionId: string): Promise<boolean> {
+    await this.load();
+    return this.watched.has(sessionId);
+  }
+
+  async set(sessionId: string, on: boolean): Promise<void> {
+    await this.load();
+    if (on) this.watched.add(sessionId);
+    else this.watched.delete(sessionId);
+    await mkdir(dirname(this.path), { recursive: true });
+    const tmp = `${this.path}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify([...this.watched], null, 2));
+    await rename(tmp, this.path);
+  }
+}
+
 export interface AuditEntry {
   action: string;
   sessionId: string;

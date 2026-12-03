@@ -28,6 +28,7 @@ describe("CSRF guard on write routes", () => {
     waitForApproval: vi.fn(async () => null),
     decideApproval: vi.fn(async () => ({ ok: true as const })),
     deleteSession: vi.fn(async () => ({ ok: true as const })),
+    setNotify: vi.fn(async () => ({ ok: true as const })),
   };
   const app = appWith(ok);
 

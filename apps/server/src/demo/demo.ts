@@ -89,6 +89,7 @@ function base(now: number, s: Partial<SessionView> & Pick<SessionView, "name" | 
     thread: [],
     attention: null,
     approvals: [],
+    notify: false,
     messageBlocked: null,
     ...s,
   };
@@ -102,6 +103,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     base(now, {
       name: "reviewer",
       pid: 41210,
+      notify: true,
       cwd: "/Users/you/code/web-dashboard",
       git: { repoName: "web-dashboard", repoRoot: "/Users/you/code/web-dashboard", branch: "main" },
       activity: ACTIVITY.WAITING_PERMISSION,
@@ -136,6 +138,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     base(now, {
       name: "api-gateway",
       pid: 38112,
+      notify: true,
       cwd: "/Users/you/code/payments-api",
       git: { repoName: "payments-api", repoRoot: "/Users/you/code/payments-api", branch: "feat/idempotency-keys" },
       activity: ACTIVITY.WORKING,
@@ -323,6 +326,9 @@ export const demoActions: Actions = {
     return null;
   },
   async decideApproval(): Promise<ActionResult> {
+    return { ok: true };
+  },
+  async setNotify(): Promise<ActionResult> {
     return { ok: true };
   },
   async deleteSession(): Promise<ActionResult> {

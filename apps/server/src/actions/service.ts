@@ -8,7 +8,7 @@ import type { TerminalAdapter } from "./iterm.ts";
 import { onlyShellsInForeground, planDelete } from "./delete.ts";
 import { parseProcessFacts, preflightSend } from "./preflight.ts";
 import { sanitizeMessage } from "./sanitize.ts";
-import { AckStore, HiddenStore, audit } from "./store.ts";
+import { AckStore, HiddenStore, WatchStore, audit } from "./store.ts";
 
 export type ActionResult = { ok: true; deleted?: DeleteOutcome } | { ok: false; status: 400 | 404 | 409 | 502; code: ReasonCode };
 
@@ -33,6 +33,7 @@ export interface ActionDeps {
   adapter: TerminalAdapter;
   acks: AckStore;
   hidden: HiddenStore;
+  watched: WatchStore;
   approvals: ApprovalStore;
   /** Re-reads events.jsonl and the transcript now: never the cached snapshot. */
   freshDialog: (sessionId: string) => Promise<DialogState>;
@@ -150,6 +151,13 @@ export class ActionService {
     });
     this.deps.refresh();
     return { ok: true, deleted: { action: signal, tab } };
+  }
+
+  async setNotify(sessionId: string, enabled: unknown): Promise<ActionResult> {
+    if (typeof enabled !== "boolean") return { ok: false, status: 400, code: REASON.BAD_DECISION };
+    await this.deps.watched.set(sessionId, enabled);
+    this.deps.refresh();
+    return { ok: true };
   }
 
   async markReviewed(sessionId: string): Promise<ActionResult> {

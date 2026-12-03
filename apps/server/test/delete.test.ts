@@ -69,6 +69,7 @@ describe("delete route", () => {
     waitForApproval: vi.fn(),
     decideApproval: vi.fn(),
     deleteSession,
+    setNotify: vi.fn(),
   } as unknown as Actions;
   const service = { current: () => null, build: async () => ({}) as never, subscribe: () => () => {} };
   const app = createApp(service as never, 4777, actions, allowedOrigins(5173, 4777), null);

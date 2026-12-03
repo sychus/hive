@@ -33,6 +33,9 @@ pnpm demo         # open http://127.0.0.1:5174
 - **Usage and cost.** Tokens per session and an API-equivalent cost estimate, including
   subagents and advisor calls, within a few percent of Claude Code's own figure.
 - **Plan limits.** Your 5-hour and weekly usage with reset times, straight from Claude Code.
+- **Desktop notifications, per session.** Tick the bell on the sessions that matter and get a
+  native macOS notification when one needs your approval, asks you a question, finishes its
+  turn or ends. Works with the Hive page closed; only the server has to run.
 - **Delete a session.** A trash button on each session, GitHub style: type the session's name
   to confirm. It stops the Claude Code process and closes its iTerm2 tab; the conversation
   stays on disk, resumable with `claude --resume <id>`.
@@ -196,7 +199,7 @@ billed that amount. Measured against Claude Code's own figure it lands within a 
 - [x] Send a message to a session, mark a finished turn as reviewed
 - [x] Approve or deny permission prompts from the panel
 - [ ] Answer `AskUserQuestion` questions from the panel
-- [ ] Desktop notifications when a session waits on you
+- [x] Desktop notifications, per session
 - [ ] Restart or resume a session in its iTerm2 tab
 - [ ] Embedded terminal
 - [ ] Remote access over a private network, with mandatory authentication

@@ -28,5 +28,8 @@ export const decideApproval = (sessionId: string, approvalId: string, decision: 
 export const deleteSession = (sessionId: string, confirmName: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/delete`, { confirmName });
 
+export const setNotify = (sessionId: string, enabled: boolean) =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/notify`, { enabled });
+
 export const markReviewed = (sessionId: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/reviewed`, {});

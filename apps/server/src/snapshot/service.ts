@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { ATTENTION_KIND, REASON, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
-import type { AckStore, HiddenStore } from "../actions/store.ts";
+import type { AckStore, HiddenStore, WatchStore } from "../actions/store.ts";
+import { showNotification, transitionNotifications, type DesktopNotification } from "../notifications/notify.ts";
 import type { ApprovalStore } from "../approvals/store.ts";
 import { readAgents } from "../agents/tracker.ts";
 import { HOOK_MARKER, TEE_MARKER, config } from "../config.ts";
@@ -47,7 +48,21 @@ export class SnapshotService {
     private readonly acks: AckStore,
     private readonly approvals: ApprovalStore,
     private readonly hidden: HiddenStore,
+    private readonly watched: WatchStore,
+    private readonly notify: (n: DesktopNotification) => void = showNotification,
   ) {}
+
+  /** Previous snapshot's sessions, to notify on transitions only (never on the first build). */
+  private previous: Map<string, SessionView> | null = null;
+
+  private async notifyTransitions(snap: Snapshot): Promise<void> {
+    const prev = this.previous;
+    this.previous = new Map(snap.sessions.map((s) => [s.sessionId, s]));
+    // Sessions deleted from Hive on purpose don't announce that they ended.
+    const hidden = new Set<string>();
+    if (prev) for (const s of prev.values()) if (await this.hidden.isHidden(s.sessionId, s.pid)) hidden.add(s.sessionId);
+    for (const n of transitionNotifications(prev, snap.sessions, (s) => hidden.has(s.sessionId))) this.notify(n);
+  }
 
   /** Re-reads events.jsonl and the transcript now; used by actions that must not trust the cached snapshot. */
   async freshDialog(sessionId: string): Promise<DialogState> {
@@ -150,6 +165,7 @@ export class SnapshotService {
       thread: summary?.thread ?? [],
       attention,
       approvals,
+      notify: await this.watched.has(s.sessionId),
       messageBlocked: approvals.length > 0 ? REASON.PERMISSION_OPEN : messageBlocked(s.online, dialog),
     };
   }
@@ -172,6 +188,7 @@ export class SnapshotService {
       const { generatedAt: _ignored, ...comparable } = snap;
       const json = JSON.stringify(comparable);
       this.last = snap;
+      await this.notifyTransitions(snap);
       if (json !== this.lastJson) {
         this.lastJson = json;
         for (const l of this.listeners) l(snap);

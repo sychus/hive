@@ -157,6 +157,8 @@ export interface SessionView {
   attention: Attention | null;
   /** Permission requests that can be approved or denied from Hive right now. */
   approvals: ApprovalRequest[];
+  /** Desktop notifications are on for this session (the per-session checkbox). */
+  notify: boolean;
   /** Why the composer is disabled for this session, or null when sending is allowed. Re-checked on send. */
   messageBlocked: ReasonCode | null;
 }

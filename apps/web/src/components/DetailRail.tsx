@@ -3,6 +3,7 @@ import { cn } from "../lib/cn";
 import { ago, compact, shortPath, totalTokens, usd } from "../lib/format";
 import { ACTIVITY_STYLE, permissionStyle, runningAgents } from "../lib/status";
 import { TrashIcon } from "./DeleteSessionDialog";
+import { NotifyToggle } from "./NotifyToggle";
 
 function Heading({ children }: { children: string }) {
   return <h2 className="text-xs font-semibold tracking-wider text-zinc-400">{children}</h2>;
@@ -105,6 +106,7 @@ export function DetailRail({ s, now, onDelete }: { s: SessionView; now: number; 
           <br />
           {s.version ? `Claude Code ${s.version}` : ""}
         </div>
+        <NotifyToggle s={s} />
         <button
           type="button"
           onClick={onDelete}
