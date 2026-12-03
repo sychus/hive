@@ -48,7 +48,7 @@ function classifyNotification(e: RawHookEvent): Attention | null {
 /**
  * The newest relevant hook event decides (signals per hooks.md; confirm in the Phase 0 test):
  * - PermissionRequest / Notification(permission_prompt) → waiting for approval.
- * - PreToolUse(AskUserQuestion) / Notification(elicitation_*, agent_needs_input) → waiting for an answer.
+ * - PreToolUse(AskUserQuestion | ExitPlanMode) / Notification(elicitation_*, agent_needs_input) → waiting for an answer.
  * - Notification(idle_prompt) → ignored: not a request to the human.
  * - Stop → finished its turn, until the next prompt.
  */
@@ -62,6 +62,9 @@ export function deriveAttention(events: RawHookEvent[]): Attention | null {
     }
     if (e.event === "PreToolUse" && e.toolName === "AskUserQuestion") {
       return { kind: ATTENTION_KIND.INPUT, message: "Asked you a question", at: e.at };
+    }
+    if (e.event === "PreToolUse" && e.toolName === "ExitPlanMode") {
+      return { kind: ATTENTION_KIND.INPUT, message: "Waiting for you to approve the plan", at: e.at };
     }
     if (e.event === "Notification") {
       const a = classifyNotification(e);

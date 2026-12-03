@@ -6,6 +6,7 @@ const TEXT: Record<ReasonCode, string> = {
   [REASON.EMPTY]: "The message is empty.",
   [REASON.TOO_LONG]: "The message is longer than 4000 characters.",
   [REASON.SHELL_COMMAND]: "A message starting with “!” would run as a shell command. Type it in the terminal instead.",
+  [REASON.SLASH_COMMAND]: "Slash commands (like /clear) can't be sent from Hive. Type them in the terminal.",
   [REASON.INVALID_SESSION]: "Invalid session.",
   [REASON.SESSION_NOT_FOUND]: "That session no longer exists.",
   [REASON.SESSION_CLOSED]: "The session is closed: the text would land in the shell.",

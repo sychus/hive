@@ -121,7 +121,7 @@ node scripts/install.mjs --uninstall --apply
 
 | What | Where | Why |
 |---|---|---|
-| Hooks `SessionStart`, `UserPromptSubmit`, `Notification`, `PermissionRequest`, `PreToolUse` (only `AskUserQuestion`), `Stop`, `SubagentStop` → `scripts/hook.sh` | `~/.claude/settings.json`, merged: existing hooks are kept | "idle" alone can't tell "finished" from "waiting for your approval" |
+| Hooks `SessionStart`, `UserPromptSubmit`, `Notification`, `PermissionRequest`, `PreToolUse` (only `AskUserQuestion` and `ExitPlanMode`), `Stop`, `SubagentStop` → `scripts/hook.sh` | `~/.claude/settings.json`, merged: existing hooks are kept | "idle" alone can't tell "finished" from "waiting for your approval" |
 | One background line after `input=$(cat)` → `scripts/statusline-tee.sh` | `~/.claude/statusline.sh` | Plan limits (`rate_limits`) are only available in the status line JSON |
 
 `hook.sh` always exits 0, prints nothing and stores metadata only: event name, session id,
@@ -143,7 +143,7 @@ Hive can type into your terminals, so it is built to be reachable only by you, o
   question is open (the text could answer it), or the session hasn't loaded the hooks yet
   (Hive couldn't see such a dialog).
 - **The text is made inert.** Control characters are removed, newlines collapse to spaces, a
-  leading `!` (Claude Code's shell mode) is refused, and the text reaches AppleScript as an
+  leading `!` (shell mode) or `/` (slash commands such as `/clear`) is refused, and the text reaches AppleScript as an
   argument, never inside the script.
 - **Audit.** Every action, sent or refused, is appended to `~/.claude/hive/audit.jsonl`
   with the message length, never its text.

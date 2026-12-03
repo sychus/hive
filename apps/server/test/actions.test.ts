@@ -72,6 +72,11 @@ describe("sanitizeMessage", () => {
     expect(sanitizeMessage("hola ! chau").ok).toBe(true);
   });
 
+  it("refuses a leading '/': /clear would wipe the session", () => {
+    expect(sanitizeMessage("/clear")).toEqual({ ok: false, code: "slash_command" });
+    expect(sanitizeMessage("use a/b paths").ok).toBe(true);
+  });
+
   it("rejects empty, non-string and oversized input", () => {
     expect(sanitizeMessage("  \n ").ok).toBe(false);
     expect(sanitizeMessage(42).ok).toBe(false);
@@ -111,6 +116,7 @@ describe("preflightSend", () => {
   it("refuses while a permission prompt or a question is open", () => {
     expect(check([ev("PermissionRequest", { toolName: "Bash" })]).ok).toBe(false);
     expect(check([ev("PreToolUse", { toolName: "AskUserQuestion" })]).ok).toBe(false);
+    expect(check([ev("PreToolUse", { toolName: "ExitPlanMode" })]).ok).toBe(false);
     expect(check([ev("Notification", { notificationType: "permission_prompt" })]).ok).toBe(false);
   });
 

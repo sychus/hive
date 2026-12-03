@@ -43,6 +43,7 @@ export const REASON = {
   EMPTY: "empty",
   TOO_LONG: "too_long",
   SHELL_COMMAND: "shell_command",
+  SLASH_COMMAND: "slash_command",
   INVALID_SESSION: "invalid_session",
   SESSION_NOT_FOUND: "session_not_found",
   SESSION_CLOSED: "session_closed",

@@ -26,15 +26,16 @@ const statuslinePath = join(claudeDir, "statusline.sh");
 const hookScript = join(root, "scripts", "hook.sh");
 const teeScript = join(root, "scripts", "statusline-tee.sh");
 
-// PreToolUse only for AskUserQuestion: it is the only signal that a question is waiting
-// (no Notification fires for it), and a matcher keeps the hook off every other tool call.
+// PreToolUse only for AskUserQuestion and ExitPlanMode: the only signals that a question or a
+// plan approval is waiting (no Notification fires for them). The matcher keeps the hook off
+// every other tool call.
 // PermissionRequest fires as soon as a permission prompt appears (Notification waits ~6 s).
 const HOOK_EVENTS = [
   { event: "SessionStart" },
   { event: "UserPromptSubmit" },
   { event: "Notification" },
   { event: "PermissionRequest" },
-  { event: "PreToolUse", matcher: "AskUserQuestion" },
+  { event: "PreToolUse", matcher: "AskUserQuestion|ExitPlanMode" },
   { event: "Stop" },
   { event: "SubagentStop" },
 ];
