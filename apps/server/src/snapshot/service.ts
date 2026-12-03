@@ -49,7 +49,8 @@ export class SnapshotService {
     private readonly approvals: ApprovalStore,
     private readonly hidden: HiddenStore,
     private readonly watched: WatchStore,
-    private readonly notify: (n: DesktopNotification) => void = showNotification,
+    private readonly notify: (n: DesktopNotification) => void = (n) =>
+      showNotification(n, `http://127.0.0.1:${config.webPort}/?session=${encodeURIComponent(n.sessionId)}`),
   ) {}
 
   /** Previous snapshot's sessions, to notify on transitions only (never on the first build). */

@@ -15,7 +15,8 @@ export function App() {
   const now = useNow();
   const [view, setView] = useState<View>(VIEW.SESSIONS);
   const [filter, setFilter] = useState<Filter>(FILTER.ALL);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // A desktop notification opens Hive with ?session=<id>: start on that session.
+  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("session"));
   const [deleting, setDeleting] = useState<SessionView | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 

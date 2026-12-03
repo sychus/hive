@@ -1,7 +1,10 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { ACTIVITY, type Activity, type SessionView } from "@hive/contracts";
 
 export interface DesktopNotification {
+  /** Groups notifications per session: a new one replaces the previous one. */
+  sessionId: string;
   title: string;
   subtitle: string;
   message: string;
@@ -19,13 +22,13 @@ export function notificationFor(prev: Activity, next: SessionView): DesktopNotif
   const where = next.git.branch ? `${next.git.repoName} · ${next.git.branch}` : next.git.repoName;
   switch (next.activity) {
     case ACTIVITY.WAITING_PERMISSION:
-      return { title, subtitle: "Needs your approval", message: next.approvals[0]?.headline ?? next.attention?.message ?? where, urgent: true };
+      return { sessionId: next.sessionId, title, subtitle: "Needs your approval", message: next.approvals[0]?.headline ?? next.attention?.message ?? where, urgent: true };
     case ACTIVITY.WAITING_INPUT:
-      return { title, subtitle: "Waiting for your answer", message: next.attention?.message ?? where, urgent: true };
+      return { sessionId: next.sessionId, title, subtitle: "Waiting for your answer", message: next.attention?.message ?? where, urgent: true };
     case ACTIVITY.FINISHED:
-      return { title, subtitle: "Finished its turn", message: where, urgent: false };
+      return { sessionId: next.sessionId, title, subtitle: "Finished its turn", message: where, urgent: false };
     case ACTIVITY.OFFLINE:
-      return { title, subtitle: "Session closed", message: where, urgent: false };
+      return { sessionId: next.sessionId, title, subtitle: "Session closed", message: where, urgent: false };
     default:
       return null;
   }
@@ -33,7 +36,7 @@ export function notificationFor(prev: Activity, next: SessionView): DesktopNotif
 
 /** A watched session that vanished (claude exited and its session file is gone). */
 export function endedNotification(prev: SessionView): DesktopNotification {
-  return { title: `Hive · ${prev.name}`, subtitle: "Session ended", message: prev.git.repoName, urgent: false };
+  return { sessionId: prev.sessionId, title: `Hive · ${prev.name}`, subtitle: "Session ended", message: prev.git.repoName, urgent: false };
 }
 
 /**
@@ -66,7 +69,31 @@ on run argv
 end run
 `;
 
-/** Native macOS notification. Text goes as argv, never inside the script. */
-export function showNotification(n: DesktopNotification): void {
+/**
+ * terminal-notifier is preferred: it is a real app that macOS asks permission for, and a click
+ * opens Hive on that session. osascript is the fallback; on recent macOS its notifications
+ * launched from a terminal are often dropped silently.
+ */
+const NOTIFIER_PATHS = ["/opt/homebrew/bin/terminal-notifier", "/usr/local/bin/terminal-notifier"];
+export const notifierPath = (): string | null => NOTIFIER_PATHS.find((p) => existsSync(p)) ?? null;
+
+/** Pure: terminal-notifier argv. Every value is its own argument, never parsed by a shell. */
+export function notifierArgs(n: DesktopNotification, openUrl: string): string[] {
+  return [
+    "-title", n.title,
+    "-subtitle", n.subtitle,
+    "-message", n.message.slice(0, 200),
+    "-sound", n.urgent ? "Glass" : "Pop",
+    "-group", `hive-${n.sessionId}`,
+    "-open", openUrl,
+  ];
+}
+
+export function showNotification(n: DesktopNotification, openUrl: string): void {
+  const notifier = notifierPath();
+  if (notifier) {
+    execFile(notifier, notifierArgs(n, openUrl), { timeout: 5000 }, () => {});
+    return;
+  }
   execFile("osascript", ["-e", SCRIPT, n.message.slice(0, 200), n.title, n.subtitle, n.urgent ? "Glass" : "Pop"], { timeout: 5000 }, () => {});
 }

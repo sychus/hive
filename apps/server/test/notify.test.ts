@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SessionView } from "@hive/contracts";
 import { WatchStore } from "../src/actions/store.ts";
-import { transitionNotifications } from "../src/notifications/notify.ts";
+import { notifierArgs, transitionNotifications } from "../src/notifications/notify.ts";
 
 const s = (id: string, activity: SessionView["activity"], notify = true, extra: Partial<SessionView> = {}): SessionView =>
   ({
@@ -71,5 +71,22 @@ describe("WatchStore", () => {
     const b = new WatchStore(file);
     expect(await b.has("one")).toBe(true);
     expect(await b.has("two")).toBe(false);
+  });
+});
+
+describe("notifierArgs", () => {
+  it("passes every value as its own argument, groups per session and opens Hive on it", () => {
+    const args = notifierArgs(
+      { sessionId: "abc", title: "Hive · x", subtitle: "Needs your approval", message: "rm -rf $(whoami) ; echo pwned", urgent: true },
+      "http://127.0.0.1:5173/?session=abc",
+    );
+    expect(args).toEqual([
+      "-title", "Hive · x",
+      "-subtitle", "Needs your approval",
+      "-message", "rm -rf $(whoami) ; echo pwned",
+      "-sound", "Glass",
+      "-group", "hive-abc",
+      "-open", "http://127.0.0.1:5173/?session=abc",
+    ]);
   });
 });

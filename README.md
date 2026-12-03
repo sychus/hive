@@ -35,7 +35,8 @@ pnpm demo         # open http://127.0.0.1:5174
 - **Plan limits.** Your 5-hour and weekly usage with reset times, straight from Claude Code.
 - **Desktop notifications, per session.** Tick the bell on the sessions that matter and get a
   native macOS notification when one needs your approval, asks you a question, finishes its
-  turn or ends. Works with the Hive page closed; only the server has to run.
+  turn or ends. Click it and Hive opens on that session. Works with the Hive page closed;
+  only the server has to run.
 - **Delete a session.** A trash button on each session, GitHub style: type the session's name
   to confirm. It stops the Claude Code process and closes its iTerm2 tab; the conversation
   stays on disk, resumable with `claude --resume <id>`.
@@ -88,6 +89,8 @@ flowchart LR
 - [iTerm2](https://iterm2.com), only for sending messages to sessions
 - Node.js 22+, [pnpm](https://pnpm.io), [jq](https://jqlang.github.io/jq/)
 - Claude Code. Plan limits appear only for claude.ai Pro, Max and Ultra plans.
+- [terminal-notifier](https://github.com/julienXX/terminal-notifier) (optional), for desktop
+  notifications. See [Desktop notifications](#desktop-notifications).
 
 ## Install
 
@@ -104,6 +107,22 @@ Sessions started before the install pick up the hooks after their next prompt, o
 
 To send messages, macOS asks once for permission to let your terminal control iTerm2
 (System Settings → Privacy & Security → Automation).
+
+## Desktop notifications
+
+Hive sends them with `terminal-notifier`, a small app macOS treats like any other:
+
+```bash
+brew install terminal-notifier
+open "$(brew --prefix terminal-notifier)/terminal-notifier.app"   # registers it with macOS once
+```
+
+Then turn it on in **System Settings → Notifications → terminal-notifier → Allow
+notifications**. Tick the bell on a session in Hive and you're set.
+
+Without `terminal-notifier`, Hive falls back to `osascript`. On recent macOS those
+notifications are often dropped silently when they come from a terminal, which is why
+`terminal-notifier` is the recommended path.
 
 ## Development
 
