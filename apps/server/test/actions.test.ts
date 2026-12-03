@@ -15,14 +15,19 @@ const ORIGINS = allowedOrigins(5173, 4777);
 
 function appWith(actions: Actions) {
   const service = { current: () => null, build: async () => ({}) as never, subscribe: () => () => {} };
-  return createApp(service as never, 4777, actions, ORIGINS);
+  return createApp(service as never, 4777, actions, ORIGINS, null);
 }
 
 const post = (path: string, headers: Record<string, string>, body = JSON.stringify({ text: "hola" })) =>
   new Request(`http://127.0.0.1:4777${path}`, { method: "POST", headers: { host: "127.0.0.1:4777", ...headers }, body });
 
 describe("CSRF guard on write routes", () => {
-  const ok = { sendMessage: vi.fn(async () => ({ ok: true as const })), markReviewed: vi.fn(async () => ({ ok: true as const })) };
+  const ok = {
+    sendMessage: vi.fn(async () => ({ ok: true as const })),
+    markReviewed: vi.fn(async () => ({ ok: true as const })),
+    waitForApproval: vi.fn(async () => null),
+    decideApproval: vi.fn(async () => ({ ok: true as const })),
+  };
   const app = appWith(ok);
 
   it("rejects a request without Origin", async () => {

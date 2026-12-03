@@ -3,7 +3,7 @@
 **A local command center for your Claude Code sessions.** See every session, every subagent and
 every decision waiting on you, in one place.
 
-![Hive showing a session that needs approval to merge a pull request](docs/screenshots/needs-approval.jpg)
+![Hive asking to approve or deny a command a session wants to run](docs/screenshots/needs-approval.jpg)
 
 When you run several Claude Code sessions in parallel, each with its own subagents, it is
 easy to lose track of which one is waiting on you. Hive shows every session in one place:
@@ -24,6 +24,9 @@ pnpm demo         # open http://127.0.0.1:5174
 
 - **"Need you" first.** Sessions waiting for a permission or an answer jump to the top, with
   the exact command they want to run. A finished turn shows as a calm state, not an alarm.
+- **Approve or deny from the panel.** A permission prompt shows up as a card with the full
+  command and **Approve** / **Deny** buttons. The terminal shows the same prompt at the same
+  time; whichever you answer first wins.
 - **Every session at a glance.** Project and branch, working or idle, online or closed,
   permission mode (auto, plan, accept edits), and whether Remote Control is on.
 - **Subagents.** Which ones are working right now, which finished, and what each one costs.
@@ -122,10 +125,16 @@ node scripts/install.mjs --uninstall --apply
 | What | Where | Why |
 |---|---|---|
 | Hooks `SessionStart`, `UserPromptSubmit`, `Notification`, `PermissionRequest`, `PreToolUse` (only `AskUserQuestion` and `ExitPlanMode`), `Stop`, `SubagentStop` → `scripts/hook.sh` | `~/.claude/settings.json`, merged: existing hooks are kept | "idle" alone can't tell "finished" from "waiting for your approval" |
+| A second `PermissionRequest` hook → `scripts/permission-hook.mjs` (timeout 600 s) | `~/.claude/settings.json` | Waits for your click in Hive and returns `allow` or `deny` |
 | One background line after `input=$(cat)` → `scripts/statusline-tee.sh` | `~/.claude/statusline.sh` | Plan limits (`rate_limits`) are only available in the status line JSON |
 
 `hook.sh` always exits 0, prints nothing and stores metadata only: event name, session id,
 notification type, tool name. It never stores prompt text, tool input or tool output.
+
+`permission-hook.mjs` sends the request to the local Hive server and waits for your click.
+It prints a decision **only** when you clicked Approve or Deny for that exact request. If
+Hive isn't running, the wait times out, anything fails, or you answer in the terminal first
+(Claude Code then stops the hook), it exits silently and the normal prompt stays in charge.
 
 If you move or rename the checkout, run the installer again: the hooks point at its path.
 
@@ -138,6 +147,10 @@ Hive can type into your terminals, so it is built to be reachable only by you, o
 - **Cross-site requests.** No CORS headers are ever sent. Every write needs an `Origin` from
   Hive's own UI and `Content-Type: application/json`. A page on another site can't make a
   "simple" POST that triggers an action.
+- **Approvals.** The hook talks to the server with a random token created at every start and
+  stored in `~/.claude/hive/hook-auth.json` (mode 0600). That endpoint refuses any request that
+  carries an `Origin` header, so no web page can reach it. A click only counts for that exact,
+  still-pending request; anything else gets 409. Every request and click is in the audit log.
 - **Sending a message is refused when** the session is closed (the text would run in the
   shell), claude is not the foreground process of its terminal, a permission prompt or a
   question is open (the text could answer it), or the session hasn't loaded the hooks yet
@@ -173,6 +186,8 @@ billed that amount. Measured against Claude Code's own figure it lands within a 
 
 - [x] Read-only view of sessions, agents, usage and plan limits
 - [x] Send a message to a session, mark a finished turn as reviewed
+- [x] Approve or deny permission prompts from the panel
+- [ ] Answer `AskUserQuestion` questions from the panel
 - [ ] Desktop notifications when a session waits on you
 - [ ] Restart or resume a session in its iTerm2 tab
 - [ ] Embedded terminal

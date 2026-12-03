@@ -16,6 +16,12 @@ export const config = {
   /** A subagent whose transcript was written within this window counts as running. */
   agentActiveWindowMs: 120_000,
   threadLimit: 40,
+  /**
+   * How long a permission request waits for a click in Hive. The terminal shows the same
+   * prompt meanwhile (measured), and answering there ends the wait at once, so this can be long.
+   * Must stay under the hook's own timeout (see scripts/install.mjs).
+   */
+  approvalWaitMs: Number(process.env.HIVE_APPROVAL_WAIT_MS ?? 590_000),
   eventsLimit: 60,
   paths: {
     claudeDir,
@@ -27,6 +33,7 @@ export const config = {
     statuslineDir: join(dataDir, "statusline"),
     acksFile: join(dataDir, "acks.json"),
     auditFile: join(dataDir, "audit.jsonl"),
+    hookAuthFile: join(dataDir, "hook-auth.json"),
   },
 } as const;
 

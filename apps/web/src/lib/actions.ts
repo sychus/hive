@@ -22,5 +22,8 @@ async function post(path: string, body: unknown): Promise<ActionResponse> {
 export const sendMessage = (sessionId: string, text: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, { text });
 
+export const decideApproval = (sessionId: string, approvalId: string, decision: "allow" | "deny") =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/approvals/${encodeURIComponent(approvalId)}`, { decision });
+
 export const markReviewed = (sessionId: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/reviewed`, {});

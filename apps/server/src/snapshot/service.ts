@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { ATTENTION_KIND, REASON, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
 import type { AckStore } from "../actions/store.ts";
+import type { ApprovalStore } from "../approvals/store.ts";
 import { readAgents } from "../agents/tracker.ts";
 import { HOOK_MARKER, TEE_MARKER, config } from "../config.ts";
 import { DIALOG, activityFor, deriveAttention, dialogState, type DialogState } from "../events/attention.ts";
@@ -42,7 +43,10 @@ export class SnapshotService {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
 
-  constructor(private readonly acks: AckStore) {}
+  constructor(
+    private readonly acks: AckStore,
+    private readonly approvals: ApprovalStore,
+  ) {}
 
   /** Re-reads events.jsonl and the transcript now; used by actions that must not trust the cached snapshot. */
   async freshDialog(sessionId: string): Promise<DialogState> {
@@ -106,7 +110,14 @@ export class SnapshotService {
     // Permission/question come from the shared dialog rule; "finished" from the raw signal.
     const raw = deriveAttention(events);
     const pending = dialog.state === DIALOG.OPEN ? dialog.attention : raw?.kind === ATTENTION_KIND.FINISHED ? raw : null;
-    const attention = s.online ? withoutReviewed(pending, await this.acks.get(s.sessionId)) : null;
+    const approvals = s.online ? this.approvals.forSession(s.sessionId) : [];
+    // A request waiting for a click in Hive is the strongest signal of all.
+    const first = approvals[0];
+    const attention = first
+      ? { kind: ATTENTION_KIND.PERMISSION, message: first.headline, at: first.at }
+      : s.online
+        ? withoutReviewed(pending, await this.acks.get(s.sessionId))
+        : null;
     const activity = activityFor(s.online, s.status, attention);
     return {
       pid: s.pid,
@@ -134,7 +145,8 @@ export class SnapshotService {
       agents,
       thread: summary?.thread ?? [],
       attention,
-      messageBlocked: messageBlocked(s.online, dialog),
+      approvals,
+      messageBlocked: approvals.length > 0 ? REASON.PERMISSION_OPEN : messageBlocked(s.online, dialog),
     };
   }
 

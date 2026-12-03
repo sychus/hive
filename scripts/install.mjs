@@ -24,6 +24,22 @@ const claudeDir = process.env.HIVE_CLAUDE_DIR ?? join(homedir(), ".claude");
 const settingsPath = join(claudeDir, "settings.json");
 const statuslinePath = join(claudeDir, "statusline.sh");
 const hookScript = join(root, "scripts", "hook.sh");
+const permissionScript = join(root, "scripts", "permission-hook.mjs");
+// Hooks don't load your shell profile, so the command names node by absolute path. Prefer the
+// PATH entry (e.g. /opt/homebrew/bin/node, a symlink that survives upgrades) over
+// process.execPath, which resolves to a versioned directory that an upgrade deletes.
+function stableNodePath() {
+  try {
+    const found = execFileSync("/bin/sh", ["-c", "command -v node"], { encoding: "utf8" }).trim();
+    if (found.startsWith("/")) return found;
+  } catch {
+    // fall through
+  }
+  return process.execPath;
+}
+const PERMISSION_COMMAND = `"${stableNodePath()}" "${permissionScript}"`;
+// Longer than the server's approval wait (590 s), so the server always answers first.
+const PERMISSION_TIMEOUT_S = 600;
 const teeScript = join(root, "scripts", "statusline-tee.sh");
 
 // PreToolUse only for AskUserQuestion and ExitPlanMode: the only signals that a question or a
@@ -54,7 +70,11 @@ function isOurs(group) {
     Array.isArray(group?.hooks) &&
     group.hooks.some((h) => {
       const cmd = String(h.command ?? "");
-      return cmd.includes(hookScript) || /(command-center|hive)[^"]*\/scripts\/hook\.sh/.test(cmd);
+      return (
+        cmd.includes(hookScript) ||
+        cmd.includes(permissionScript) ||
+        /(command-center|hive)[^"]*\/scripts\/(hook\.sh|permission-hook\.mjs)/.test(cmd)
+      );
     })
   );
 }
@@ -66,6 +86,9 @@ function nextSettings(text) {
     const groups = (settings.hooks[event] ?? []).filter((g) => !isOurs(g));
     const hooks = [{ type: "command", command: HOOK_COMMAND, timeout: 5 }];
     if (!uninstall) groups.push(matcher ? { matcher, hooks } : { hooks });
+    if (!uninstall && event === "PermissionRequest") {
+      groups.push({ hooks: [{ type: "command", command: PERMISSION_COMMAND, timeout: PERMISSION_TIMEOUT_S }] });
+    }
     if (groups.length > 0) settings.hooks[event] = groups;
     else delete settings.hooks[event];
   }

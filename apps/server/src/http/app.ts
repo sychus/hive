@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { REASON, type ActionResponse, type Snapshot } from "@hive/contracts";
+import { REASON, type ActionResponse, type Decision, type Snapshot } from "@hive/contracts";
 import { GUARD, checkWrite } from "../actions/guard.ts";
+import { HOOK_GUARD, checkHookRequest } from "../approvals/auth.ts";
+import { isObject, str } from "../shared/json.ts";
 import type { ActionResult } from "../actions/service.ts";
 import type { SnapshotService } from "../snapshot/service.ts";
 
@@ -9,6 +11,8 @@ import type { SnapshotService } from "../snapshot/service.ts";
 export interface Actions {
   sendMessage(sessionId: string, text: unknown): Promise<ActionResult>;
   markReviewed(sessionId: string): Promise<ActionResult>;
+  waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Decision | null>;
+  decideApproval(sessionId: string, approvalId: string, decision: unknown): Promise<ActionResult>;
 }
 
 const SESSION_ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -25,7 +29,13 @@ export function isAllowedHost(host: string | undefined, port: number): boolean {
 
 type SnapshotSource = Pick<SnapshotService, "current" | "build" | "subscribe">;
 
-export function createApp(service: SnapshotSource, port: number, actions: Actions, origins: Set<string>): Hono {
+export function createApp(
+  service: SnapshotSource,
+  port: number,
+  actions: Actions,
+  origins: Set<string>,
+  hookToken: string | null,
+): Hono {
   const app = new Hono();
 
   app.use("*", async (c, next) => {
@@ -33,9 +43,30 @@ export function createApp(service: SnapshotSource, port: number, actions: Action
     await next();
   });
 
-  // Every non-GET request must come from our own UI (see actions/guard.ts).
+  // The hook channel has its own guard: token required, browsers (any Origin) refused.
+  app.use("/api/hook/*", async (c, next) => {
+    if (!hookToken) return c.json({ ok: false }, 404);
+    const guard = checkHookRequest(c.req.header("origin"), c.req.header("x-hive-token"), c.req.header("content-type"), hookToken);
+    if (guard === HOOK_GUARD.BROWSER) return c.json({ ok: false }, 403);
+    if (guard === HOOK_GUARD.BAD_TOKEN) return c.json({ ok: false }, 401);
+    if (guard === HOOK_GUARD.NOT_JSON) return c.json({ ok: false }, 415);
+    await next();
+  });
+
+  /** Long request: answers when the human clicks, the wait times out, or the hook goes away. */
+  app.post("/api/hook/permission", async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const sessionId = isObject(body) ? str(body.session_id) : null;
+    const toolName = isObject(body) ? str(body.tool_name) : null;
+    if (!sessionId || !SESSION_ID.test(sessionId) || !toolName) return c.json({ decision: null }, 400);
+    const decision = await actions.waitForApproval(sessionId, toolName, isObject(body) ? body.tool_input : null, c.req.raw.signal);
+    return c.json({ decision });
+  });
+
+  // Every other non-GET request must come from our own UI (see actions/guard.ts).
   app.use("/api/*", async (c, next) => {
     if (c.req.method === "GET" || c.req.method === "HEAD") return next();
+    if (c.req.path.startsWith("/api/hook/")) return next();
     const guard = checkWrite(c.req.header("origin"), c.req.header("content-type"), origins);
     if (guard === GUARD.NOT_JSON) return c.json({ ok: false, code: REASON.NOT_JSON } satisfies ActionResponse, 415);
     if (guard !== GUARD.OK) return c.json({ ok: false, code: REASON.FORBIDDEN_ORIGIN } satisfies ActionResponse, 403);
@@ -53,6 +84,16 @@ export function createApp(service: SnapshotSource, port: number, actions: Action
     const body: unknown = await c.req.json().catch(() => null);
     const text = body && typeof body === "object" && "text" in body ? body.text : undefined;
     return respond(await actions.sendMessage(id, text));
+  });
+
+  app.post("/api/sessions/:id/approvals/:approvalId", async (c) => {
+    const id = c.req.param("id");
+    const approvalId = c.req.param("approvalId");
+    if (!SESSION_ID.test(id) || !SESSION_ID.test(approvalId)) {
+      return c.json({ ok: false, code: REASON.INVALID_SESSION } satisfies ActionResponse, 400);
+    }
+    const body: unknown = await c.req.json().catch(() => null);
+    return respond(await actions.decideApproval(id, approvalId, isObject(body) ? body.decision : undefined));
   });
 
   app.post("/api/sessions/:id/reviewed", async (c) => {

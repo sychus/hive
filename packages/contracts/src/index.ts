@@ -57,6 +57,8 @@ export const REASON = {
   FORBIDDEN_ORIGIN: "forbidden_origin",
   NOT_JSON: "not_json",
   UNREACHABLE: "unreachable",
+  APPROVAL_GONE: "approval_gone",
+  BAD_DECISION: "bad_decision",
 } as const;
 export type ReasonCode = (typeof REASON)[keyof typeof REASON];
 
@@ -109,6 +111,20 @@ export interface Attention {
   at: string;
 }
 
+export const DECISION = { ALLOW: "allow", DENY: "deny" } as const;
+export type Decision = (typeof DECISION)[keyof typeof DECISION];
+
+/** A permission request waiting for a click in Hive. Its tool input is held in memory only. */
+export interface ApprovalRequest {
+  id: string;
+  toolName: string;
+  /** The exact thing being approved: the command, or the file path for edits. */
+  headline: string;
+  /** Full tool input, pretty-printed JSON (capped), so nothing is approved blind. */
+  detail: string;
+  at: string;
+}
+
 export interface SessionView {
   pid: number;
   sessionId: string;
@@ -136,6 +152,8 @@ export interface SessionView {
   agents: AgentInfo[];
   thread: ThreadMessage[];
   attention: Attention | null;
+  /** Permission requests that can be approved or denied from Hive right now. */
+  approvals: ApprovalRequest[];
   /** Why the composer is disabled for this session, or null when sending is allowed. Re-checked on send. */
   messageBlocked: ReasonCode | null;
 }

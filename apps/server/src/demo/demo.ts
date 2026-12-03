@@ -88,6 +88,7 @@ function base(now: number, s: Partial<SessionView> & Pick<SessionView, "name" | 
     agents: [],
     thread: [],
     attention: null,
+    approvals: [],
     messageBlocked: null,
     ...s,
   };
@@ -110,7 +111,16 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
       lastActivityAt: ago(now, 2),
       usage: usage(41),
       costUsd: 9.75,
-      attention: { kind: ATTENTION_KIND.PERMISSION, message: "Bash(gh pr merge 482 --squash)", at: ago(now, 2) },
+      attention: { kind: ATTENTION_KIND.PERMISSION, message: "gh pr merge 482 --squash", at: ago(now, 2) },
+      approvals: [
+        {
+          id: "00000000-0000-4000-8000-0000000000a1",
+          toolName: "Bash",
+          headline: "gh pr merge 482 --squash",
+          detail: JSON.stringify({ command: "gh pr merge 482 --squash", description: "Merge PR #482 with a squash commit" }, null, 2),
+          at: ago(now, 2),
+        },
+      ],
       messageBlocked: REASON.PERMISSION_OPEN,
       agents: [agent(now, "a1", "general-purpose", "Review test coverage of PR #482", AGENT_STATE.DONE, 9, 6)],
       thread: [
@@ -307,6 +317,12 @@ export class DemoSource {
 /** Demo actions never touch a terminal: they answer like the real ones would. */
 export const demoActions: Actions = {
   async sendMessage(): Promise<ActionResult> {
+    return { ok: true };
+  },
+  async waitForApproval() {
+    return null;
+  },
+  async decideApproval(): Promise<ActionResult> {
     return { ok: true };
   },
   async markReviewed(): Promise<ActionResult> {

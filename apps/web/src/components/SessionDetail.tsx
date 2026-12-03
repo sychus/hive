@@ -6,6 +6,7 @@ import { cn } from "../lib/cn";
 import { ago, clock, since } from "../lib/format";
 import { projectLabel } from "../lib/project";
 import { ACTIVITY_STYLE } from "../lib/status";
+import { ApprovalCard } from "./ApprovalCard";
 import { Composer } from "./Composer";
 
 const ATTENTION_COPY = {
@@ -148,7 +149,11 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
             </section>
           ) : null}
 
-          {s.attention && attention && s.attention.kind !== "finished" ? (
+          {s.approvals.map((a) => (
+            <ApprovalCard key={a.id} sessionId={s.sessionId} request={a} now={now} />
+          ))}
+
+          {s.approvals.length === 0 && s.attention && attention && s.attention.kind !== "finished" ? (
             <section aria-label="Pending decision" className="mt-1 flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-400/10 to-amber-400/3 px-5 py-4.5">
               <div className="flex items-center gap-2.5">
                 <span className="size-[9px] animate-ring-attention rounded-full bg-attention" />
@@ -160,7 +165,9 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
                 <div className="rounded-[10px] border border-white/8 bg-zinc-950 px-3 py-2.5 font-mono text-[13px] text-amber-200">{s.attention.message}</div>
               ) : null}
               <div className="text-[13px] leading-relaxed text-zinc-300">
-                Answer it in the session's iTerm2 tab. Approving from here is on the roadmap.
+                {s.attention.kind === "permission"
+                  ? "This request started before Hive could catch it (Hive or its hooks weren't running yet), so answer it in the session's terminal."
+                  : "Answer it in the session's terminal. Answering questions from Hive is on the roadmap."}
               </div>
             </section>
           ) : null}

@@ -1,5 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { allowedOrigins } from "./actions/guard.ts";
+import { writeHookAuth } from "./approvals/auth.ts";
+import { ApprovalStore } from "./approvals/store.ts";
 import { itermAdapter } from "./actions/iterm.ts";
 import { ActionService } from "./actions/service.ts";
 import { AckStore } from "./actions/store.ts";
@@ -13,10 +16,14 @@ const demo = process.env.HIVE_DEMO === "1";
 
 function real() {
   const acks = new AckStore(config.paths.acksFile);
-  const service = new SnapshotService(acks);
+  let refresh = () => {};
+  const approvals = new ApprovalStore(() => refresh());
+  const service = new SnapshotService(acks, approvals);
+  refresh = () => service.refreshSoon();
   const actions = new ActionService({
     adapter: itermAdapter,
     acks,
+    approvals,
     freshDialog: (id) => service.freshDialog(id),
     refresh: () => service.refreshSoon(),
   });
@@ -26,11 +33,24 @@ function real() {
 const { service, actions } = demo ? { service: new DemoSource(), actions: demoActions } : real();
 service.start();
 
-const app = createApp(service, config.port, actions, allowedOrigins(config.webPort, config.port));
+// A fresh token on every start; the demo has no hook channel at all.
+const hookToken = demo ? null : randomBytes(32).toString("hex");
+const app = createApp(service, config.port, actions, allowedOrigins(config.webPort, config.port), hookToken);
 
 // Explicit hostname: Node's default would listen on every interface.
-serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
+const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
   console.log(`[hive] ${demo ? "DEMO " : ""}server on http://${info.address}:${info.port}`);
+  // Only a server that actually got the port publishes its token. Writing it before listening
+  // let a second instance (port already taken) overwrite the token of the live one, and die.
+  if (hookToken) void writeHookAuth(config.paths.hookAuthFile, config.port, hookToken);
+});
+// Node cuts any request after 300 s by default (requestTimeout). The approval hook long-polls
+// for up to approvalWaitMs, so the server must allow longer than that or the wait dies at 5 min.
+const http = server as unknown as { requestTimeout: number; headersTimeout: number };
+http.requestTimeout = config.approvalWaitMs + 30_000;
+server.on("error", (error) => {
+  console.error(`[hive] can't listen on ${config.host}:${config.port}:`, (error as Error).message);
+  process.exit(1);
 });
 
 const shutdown = () => {
