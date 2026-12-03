@@ -1,0 +1,26 @@
+import { REASON, type ActionResponse } from "@hive/contracts";
+
+/**
+ * Writes always go as JSON: the server requires it (plus our Origin) to block cross-site POSTs.
+ * The browser sets Origin itself; nothing to add here.
+ */
+async function post(path: string, body: unknown): Promise<ActionResponse> {
+  try {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => null)) as ActionResponse | null;
+    if (res.ok && data?.ok) return { ok: true };
+    return { ok: false, code: data?.code ?? REASON.UNREACHABLE };
+  } catch {
+    return { ok: false, code: REASON.UNREACHABLE };
+  }
+}
+
+export const sendMessage = (sessionId: string, text: string) =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, { text });
+
+export const markReviewed = (sessionId: string) =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/reviewed`, {});

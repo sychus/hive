@@ -1,0 +1,57 @@
+import { useState } from "react";
+import { DetailRail } from "./components/DetailRail";
+import { SessionDetail } from "./components/SessionDetail";
+import { FILTER, SessionList, type Filter } from "./components/SessionList";
+import { TerminalView } from "./components/TerminalView";
+import { TopBar, VIEW, type View } from "./components/TopBar";
+import { useNow, useSnapshot } from "./hooks/useSnapshot";
+import { needsYou } from "./lib/status";
+
+/** Container: owns data and UI state; every component below it only renders props. */
+export function App() {
+  const { snapshot, connection } = useSnapshot();
+  const now = useNow();
+  const [view, setView] = useState<View>(VIEW.SESSIONS);
+  const [filter, setFilter] = useState<Filter>(FILTER.ALL);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const sessions = snapshot?.sessions ?? [];
+  // Default selection: whoever is waiting on you, else the first live session.
+  const fallback = sessions.find(needsYou) ?? sessions.find((s) => s.online) ?? sessions[0];
+  const selected = sessions.find((s) => s.sessionId === selectedId) ?? fallback ?? null;
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopBar snapshot={snapshot} connection={connection} view={view} onView={setView} />
+
+      {!snapshot ? (
+        <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+          {connection === "down" ? "Can't reach the local server. Is `pnpm dev` running?" : "Connecting to the local server…"}
+        </div>
+      ) : view === VIEW.TERMINAL ? (
+        <TerminalView events={snapshot.events} hooks={snapshot.integrations.hooks} />
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <SessionList
+            sessions={sessions}
+            selectedId={selected?.sessionId ?? null}
+            onSelect={setSelectedId}
+            filter={filter}
+            onFilter={setFilter}
+            limits={snapshot.limits}
+            integrations={snapshot.integrations}
+            now={now}
+          />
+          {selected ? (
+            <>
+              <SessionDetail s={selected} now={now} />
+              <DetailRail s={selected} now={now} />
+            </>
+          ) : (
+            <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">No Claude Code sessions are running.</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

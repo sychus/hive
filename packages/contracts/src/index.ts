@@ -1,0 +1,177 @@
+/**
+ * Shared contract between the local server and the web UI.
+ * The server is the only writer; the UI only renders what it receives.
+ */
+
+export const ACTIVITY = {
+  WORKING: "working",
+  IDLE: "idle",
+  WAITING_PERMISSION: "waiting_permission",
+  WAITING_INPUT: "waiting_input",
+  FINISHED: "finished",
+  OFFLINE: "offline",
+} as const;
+export type Activity = (typeof ACTIVITY)[keyof typeof ACTIVITY];
+
+export const ATTENTION_KIND = {
+  PERMISSION: "permission",
+  INPUT: "input",
+  FINISHED: "finished",
+} as const;
+export type AttentionKind = (typeof ATTENTION_KIND)[keyof typeof ATTENTION_KIND];
+
+export const AGENT_STATE = {
+  RUNNING: "running",
+  DONE: "done",
+  STALE: "stale",
+} as const;
+export type AgentState = (typeof AGENT_STATE)[keyof typeof AGENT_STATE];
+
+export const THREAD_ROLE = {
+  USER: "user",
+  ASSISTANT: "assistant",
+  ACTIVITY: "activity",
+} as const;
+export type ThreadRole = (typeof THREAD_ROLE)[keyof typeof THREAD_ROLE];
+
+/**
+ * Why an action was refused or is unavailable. The server sends codes, never prose:
+ * the UI turns them into text in the user's language.
+ */
+export const REASON = {
+  NOT_TEXT: "not_text",
+  EMPTY: "empty",
+  TOO_LONG: "too_long",
+  SHELL_COMMAND: "shell_command",
+  INVALID_SESSION: "invalid_session",
+  SESSION_NOT_FOUND: "session_not_found",
+  SESSION_CLOSED: "session_closed",
+  NO_TERMINAL: "no_terminal",
+  NOT_FOREGROUND: "not_foreground",
+  HOOKS_NOT_LOADED: "hooks_not_loaded",
+  PERMISSION_OPEN: "permission_open",
+  QUESTION_OPEN: "question_open",
+  TAB_NOT_FOUND: "tab_not_found",
+  ITERM_UNAVAILABLE: "iterm_unavailable",
+  FORBIDDEN_ORIGIN: "forbidden_origin",
+  NOT_JSON: "not_json",
+  UNREACHABLE: "unreachable",
+} as const;
+export type ReasonCode = (typeof REASON)[keyof typeof REASON];
+
+export interface TokenUsage {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite5m: number;
+  cacheWrite1h: number;
+}
+
+export interface ToolCount {
+  name: string;
+  count: number;
+}
+
+export interface ThreadMessage {
+  id: string;
+  role: ThreadRole;
+  /** Text of user and assistant messages; empty for activity entries. */
+  text: string;
+  /** Tools used, for activity entries. */
+  tools: ToolCount[];
+  /** True for the activity entry of the step in progress. */
+  live: boolean;
+  at: string | null;
+}
+
+export interface AgentInfo {
+  id: string;
+  type: string;
+  description: string;
+  state: AgentState;
+  lastActivityAt: string | null;
+  usage: TokenUsage;
+  costUsd: number;
+  /** True when some usage came from a model without a known price (not counted in costUsd). */
+  costPartial: boolean;
+}
+
+export interface GitInfo {
+  repoName: string;
+  repoRoot: string | null;
+  branch: string | null;
+}
+
+export interface Attention {
+  kind: AttentionKind;
+  message: string;
+  at: string;
+}
+
+export interface SessionView {
+  pid: number;
+  sessionId: string;
+  name: string;
+  cwd: string;
+  git: GitInfo;
+  online: boolean;
+  activity: Activity;
+  /** Raw `status` from the session file, kept for debugging. */
+  rawStatus: string | null;
+  /** Inferred from `bridgeSessionId`. Unconfirmed until the Phase 0 test. */
+  remote: boolean;
+  permissionMode: string | null;
+  model: string | null;
+  version: string | null;
+  startedAt: string;
+  lastActivityAt: string | null;
+  usage: TokenUsage;
+  /** Estimated API-equivalent cost, main transcript + subagents, of the usage with a known price. */
+  costUsd: number;
+  /** True when some usage had no known price and is left out of costUsd. */
+  costPartial: boolean;
+  /** Claude Code's own cost figure from the status line, when the integration is installed. */
+  statuslineCostUsd: number | null;
+  agents: AgentInfo[];
+  thread: ThreadMessage[];
+  attention: Attention | null;
+  /** Why the composer is disabled for this session, or null when sending is allowed. Re-checked on send. */
+  messageBlocked: ReasonCode | null;
+}
+
+export interface LimitWindow {
+  usedPercentage: number;
+  resetsAt: number;
+}
+
+export interface PlanLimits {
+  fiveHour: LimitWindow | null;
+  sevenDay: LimitWindow | null;
+  updatedAt: string | null;
+}
+
+export interface Integrations {
+  hooks: boolean;
+  statusline: boolean;
+}
+
+export interface HookEvent {
+  at: string;
+  event: string;
+  sessionId: string;
+  sessionName: string | null;
+  detail: string;
+}
+
+export interface Snapshot {
+  generatedAt: string;
+  sessions: SessionView[];
+  limits: PlanLimits;
+  integrations: Integrations;
+  events: HookEvent[];
+}
+
+export interface ActionResponse {
+  ok: boolean;
+  code?: ReasonCode;
+}

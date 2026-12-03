@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  /* Surfaces */
+  --color-canvas: var(--color-zinc-950);
+  --color-panel: oklch(0.205 0.006 286);
+  --color-line: oklch(1 0 0 / 0.08);
+
+  /* Semantic status colors: one meaning each, used everywhere */
+  --color-brand: var(--color-violet-500);
+  --color-working: var(--color-sky-400);
+  --color-attention: var(--color-amber-400);
+  --color-done: var(--color-emerald-400);
+  --color-remote: var(--color-sky-300);
+  --color-offline: var(--color-zinc-600);
+
+  --animate-ring-working: ring-working 1.8s infinite;
+  --animate-ring-attention: ring-attention 1.3s infinite;
+  --animate-blink: blink 1.2s infinite;
+
+  @keyframes ring-working {
+    0% { box-shadow: 0 0 0 0 oklch(0.746 0.16 232.661 / 0.5); }
+    70% { box-shadow: 0 0 0 8px oklch(0.746 0.16 232.661 / 0); }
+    100% { box-shadow: 0 0 0 0 oklch(0.746 0.16 232.661 / 0); }
+  }
+  @keyframes ring-attention {
+    0% { box-shadow: 0 0 0 0 oklch(0.828 0.189 84.429 / 0.6); }
+    70% { box-shadow: 0 0 0 9px oklch(0.828 0.189 84.429 / 0); }
+    100% { box-shadow: 0 0 0 0 oklch(0.828 0.189 84.429 / 0); }
+  }
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.2; }
+    40% { opacity: 1; }
+  }
+}
+
+html, body, #root {
+  height: 100%;
+}

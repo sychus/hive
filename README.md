@@ -1,0 +1,183 @@
+# Hive
+
+**A local command center for your Claude Code sessions.** See every session, every subagent and
+every decision waiting on you, in one place.
+
+![Hive showing a session that needs approval to merge a pull request](docs/screenshots/needs-approval.jpg)
+
+When you run several Claude Code sessions in parallel, each with its own subagents, it is
+easy to lose track of which one is waiting on you. Hive shows every session in one place:
+which project it is on, whether it is working, idle or waiting for your approval, its
+subagents, tokens and estimated cost, your plan limits, and whether it is also driven
+through Remote Control. You can send a session a message from the panel.
+
+## Try it in 30 seconds
+
+No Claude Code session needed: demo mode serves invented sessions that keep moving.
+
+```bash
+pnpm install
+pnpm demo         # open http://127.0.0.1:5174
+```
+
+## What you get
+
+- **"Need you" first.** Sessions waiting for a permission or an answer jump to the top, with
+  the exact command they want to run. A finished turn shows as a calm state, not an alarm.
+- **Every session at a glance.** Project and branch, working or idle, online or closed,
+  permission mode (auto, plan, accept edits), and whether Remote Control is on.
+- **Subagents.** Which ones are working right now, which finished, and what each one costs.
+- **Usage and cost.** Tokens per session and an API-equivalent cost estimate, including
+  subagents and advisor calls, within a few percent of Claude Code's own figure.
+- **Plan limits.** Your 5-hour and weekly usage with reset times, straight from Claude Code.
+- **Message a session.** Type into a session's terminal from the panel, with guards that
+  refuse whenever the text could answer a dialog or run in a shell.
+- **Live.** Updates stream in; the page recovers on its own if the server restarts.
+
+| A session working with two agents in parallel | A finished turn, ready to review |
+|---|---|
+| ![Session working with two subagents](docs/screenshots/agents-working.jpg) | ![Session that finished its turn](docs/screenshots/finished-turn.jpg) |
+
+## How it works
+
+Hive never talks to Claude's API and never changes how Claude Code runs. It reads what
+Claude Code already writes on your disk, plus two small integrations you install yourself.
+
+```mermaid
+flowchart LR
+  CC["Claude Code sessions"] -->|"session files and transcripts"| FS["~/.claude"]
+  CC -->|"hooks"| HK["scripts/hook.sh"]
+  CC -->|"status line JSON"| SL["scripts/statusline-tee.sh"]
+  HK --> DATA["~/.claude/hive"]
+  SL --> DATA
+  FS --> SRV["Hive server on 127.0.0.1"]
+  DATA --> SRV
+  SRV -->|"live stream"| UI["Hive web UI"]
+  UI -->|"send message"| SRV
+  SRV -->|"AppleScript"| IT["iTerm2 tab of the session"]
+```
+
+1. **Sessions.** Each running Claude Code writes `~/.claude/sessions/<pid>.json`. Hive checks the
+   process is alive and started when the file says, so a reused pid never shows as your session.
+2. **Transcripts.** Hive tails each session's transcript incrementally (only new bytes) for the
+   conversation, the tools used and token usage, and reads subagent transcripts next to it.
+3. **Hooks.** A permission prompt, a question or a finished turn arrives as a hook event. That is
+   how Hive knows a session is waiting on *you*, which the session file alone can't tell.
+4. **Status line.** Claude Code hands your plan limits to the status line script; a one-line
+   addition saves them for Hive.
+5. **Server and UI.** A small Node server merges all of it into one snapshot and streams it to
+   the browser over Server-Sent Events.
+
+> **Unofficial.** Hive is a community project, not a product of Anthropic. It reads files
+> Claude Code writes on disk (`~/.claude/sessions`, the session transcripts) whose format is
+> not a documented interface, so a Claude Code update can break it. Hooks and the status line
+> JSON it uses are documented.
+
+## Requirements
+
+- macOS (process checks use BSD `ps`; sending messages uses iTerm2 AppleScript)
+- [iTerm2](https://iterm2.com), only for sending messages to sessions
+- Node.js 22+, [pnpm](https://pnpm.io), [jq](https://jqlang.github.io/jq/)
+- Claude Code. Plan limits appear only for claude.ai Pro, Max and Ultra plans.
+
+## Install
+
+```bash
+git clone https://github.com/sychus/hive.git
+cd hive
+pnpm install
+pnpm install-integrations              # shows what it would change; nothing is written
+node scripts/install.mjs --apply       # installs hooks + status line line, with backups
+pnpm dev                               # open http://127.0.0.1:5173
+```
+
+Sessions started before the install pick up the hooks after their next prompt, or after a restart.
+
+To send messages, macOS asks once for permission to let your terminal control iTerm2
+(System Settings → Privacy & Security → Automation).
+
+## Development
+
+```bash
+pnpm dev          # API on 127.0.0.1:4777, UI on 127.0.0.1:5173
+pnpm demo         # demo data, API on 4778, UI on 5174
+pnpm test         # server tests (synthetic fixtures only)
+pnpm typecheck
+```
+
+`apps/server` (Hono, Node) reads and merges the data, `apps/web` (React 19, Vite, Tailwind 4)
+renders it, and `packages/contracts` holds the types they share.
+
+## Integrations in detail
+
+Two integrations feed Hive what the session files can't. Both edit config that **every**
+Claude Code session on the machine shares, so the installer is a dry run by default:
+
+```bash
+pnpm install-integrations              # prints the diff, writes nothing
+node scripts/install.mjs --apply       # backs up both files, then writes
+node scripts/install.mjs --uninstall --apply
+```
+
+| What | Where | Why |
+|---|---|---|
+| Hooks `SessionStart`, `UserPromptSubmit`, `Notification`, `PermissionRequest`, `PreToolUse` (only `AskUserQuestion`), `Stop`, `SubagentStop` → `scripts/hook.sh` | `~/.claude/settings.json`, merged: existing hooks are kept | "idle" alone can't tell "finished" from "waiting for your approval" |
+| One background line after `input=$(cat)` → `scripts/statusline-tee.sh` | `~/.claude/statusline.sh` | Plan limits (`rate_limits`) are only available in the status line JSON |
+
+`hook.sh` always exits 0, prints nothing and stores metadata only: event name, session id,
+notification type, tool name. It never stores prompt text, tool input or tool output.
+
+If you move or rename the checkout, run the installer again: the hooks point at its path.
+
+## Security model
+
+Hive can type into your terminals, so it is built to be reachable only by you, on this machine.
+
+- **Localhost only.** The server binds `127.0.0.1`, never `0.0.0.0`.
+- **DNS rebinding.** Requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` get 403.
+- **Cross-site requests.** No CORS headers are ever sent. Every write needs an `Origin` from
+  Hive's own UI and `Content-Type: application/json`. A page on another site can't make a
+  "simple" POST that triggers an action.
+- **Sending a message is refused when** the session is closed (the text would run in the
+  shell), claude is not the foreground process of its terminal, a permission prompt or a
+  question is open (the text could answer it), or the session hasn't loaded the hooks yet
+  (Hive couldn't see such a dialog).
+- **The text is made inert.** Control characters are removed, newlines collapse to spaces, a
+  leading `!` (Claude Code's shell mode) is refused, and the text reaches AppleScript as an
+  argument, never inside the script.
+- **Audit.** Every action, sent or refused, is appended to `~/.claude/hive/audit.jsonl`
+  with the message length, never its text.
+- **Secrets.** Hive never reads `*.key` files or `~/.claude/api-key`.
+- **No outside requests.** Fonts are bundled; the UI talks only to the local server.
+
+Not covered yet: remote access. Do not expose Hive beyond localhost (port forwarding,
+tunnels, `0.0.0.0`). Remote access is planned behind a private network and mandatory
+authentication.
+
+## Where the data comes from
+
+| Shown | Source | Confidence |
+|---|---|---|
+| Sessions, online/offline | `~/.claude/sessions/<pid>.json` and the process start time (guards against pid reuse) | undocumented format |
+| Working / idle | `status` in the session file | undocumented format |
+| Waiting on you | hook events | documented |
+| Remote Control | `bridgeSessionId` in the session file | inferred |
+| Permission mode | last `permission-mode` line of the transcript | undocumented format |
+| Tokens, estimated cost | transcript `usage`, deduplicated by message id, plus subagent transcripts and advisor calls | estimate at API list prices |
+| Plan limits | `rate_limits` in the status line JSON | documented |
+
+The cost is what the same usage would cost through the API. On a subscription plan you are not
+billed that amount. Measured against Claude Code's own figure it lands within a few percent.
+
+## Roadmap
+
+- [x] Read-only view of sessions, agents, usage and plan limits
+- [x] Send a message to a session, mark a finished turn as reviewed
+- [ ] Desktop notifications when a session waits on you
+- [ ] Restart or resume a session in its iTerm2 tab
+- [ ] Embedded terminal
+- [ ] Remote access over a private network, with mandatory authentication
+
+## License
+
+[MIT](LICENSE)

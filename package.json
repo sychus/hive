@@ -1,0 +1,19 @@
+{
+  "name": "hive",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @hive/server --filter @hive/web dev",
+    "dev:server": "pnpm --filter @hive/server dev",
+    "dev:web": "pnpm --filter @hive/web dev",
+    "test": "pnpm --filter @hive/server test",
+    "typecheck": "pnpm -r typecheck",
+    "install-integrations": "node scripts/install.mjs",
+    "uninstall-integrations": "node scripts/install.mjs --uninstall",
+    "demo": "HIVE_DEMO=1 HIVE_PORT=4778 HIVE_WEB_PORT=5174 pnpm --parallel --filter @hive/server --filter @hive/web demo"
+  },
+  "packageManager": "pnpm@10.23.0",
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
