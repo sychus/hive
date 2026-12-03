@@ -56,6 +56,7 @@ function appWithStore(store: ApprovalStore) {
     waitForApproval: (sid, tool, input, signal) => store.wait(sid, tool, input, 2000, signal),
     decideApproval: async (sid, id, decision) =>
       store.decide(sid, id, decision as Decision) === "ok" ? { ok: true } : { ok: false, status: 409, code: "approval_gone" },
+    deleteSession: async () => ({ ok: true }),
   };
   const service = { current: () => null, build: async () => ({}) as never, subscribe: () => () => {} };
   return createApp(service as never, 4777, actions, allowedOrigins(5173, 4777), TOKEN);

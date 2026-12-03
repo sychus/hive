@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { ATTENTION_KIND, REASON, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
-import type { AckStore } from "../actions/store.ts";
+import type { AckStore, HiddenStore } from "../actions/store.ts";
 import type { ApprovalStore } from "../approvals/store.ts";
 import { readAgents } from "../agents/tracker.ts";
 import { HOOK_MARKER, TEE_MARKER, config } from "../config.ts";
@@ -46,6 +46,7 @@ export class SnapshotService {
   constructor(
     private readonly acks: AckStore,
     private readonly approvals: ApprovalStore,
+    private readonly hidden: HiddenStore,
   ) {}
 
   /** Re-reads events.jsonl and the transcript now; used by actions that must not trust the cached snapshot. */
@@ -62,11 +63,14 @@ export class SnapshotService {
 
   async build(): Promise<Snapshot> {
     await this.events.refresh();
-    const [sessions, statusline, integrations] = await Promise.all([
+    const [all, statusline, integrations] = await Promise.all([
       readSessions(config.paths.sessionsDir),
       readStatuslineRecords(config.paths.statuslineDir),
       integrationsInstalled(),
     ]);
+    // Sessions deleted from Hive stay hidden (same session id AND pid).
+    const visible = await Promise.all(all.map(async (s) => ((await this.hidden.isHidden(s.sessionId, s.pid)) ? null : s)));
+    const sessions = visible.filter((s): s is LiveSession => s !== null);
     const statuslineCost = new Map(statusline.map((r) => [r.sessionId, r.costUsd]));
 
     const views = await Promise.all(sessions.map((s) => this.view(s, statuslineCost.get(s.sessionId) ?? null)));

@@ -59,6 +59,9 @@ export const REASON = {
   UNREACHABLE: "unreachable",
   APPROVAL_GONE: "approval_gone",
   BAD_DECISION: "bad_decision",
+  NAME_MISMATCH: "name_mismatch",
+  NOT_CLAUDE: "not_claude",
+  KILL_FAILED: "kill_failed",
 } as const;
 export type ReasonCode = (typeof REASON)[keyof typeof REASON];
 
@@ -193,4 +196,16 @@ export interface Snapshot {
 export interface ActionResponse {
   ok: boolean;
   code?: ReasonCode;
+  /** What a delete actually did, for the confirmation toast. */
+  deleted?: DeleteOutcome;
+}
+
+export const TAB_RESULT = { CLOSED: "closed", KEPT: "kept", NONE: "none" } as const;
+export type TabResult = (typeof TAB_RESULT)[keyof typeof TAB_RESULT];
+
+export interface DeleteOutcome {
+  /** "hidden" for a session that was already closed; otherwise the signal that stopped it. */
+  action: "hidden" | "SIGTERM" | "SIGKILL";
+  /** closed: its iTerm2 tab was closed; kept: left open (something else runs there); none: no tab found. */
+  tab: TabResult;
 }

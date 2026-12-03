@@ -1,4 +1,6 @@
 import { useState } from "react";
+import type { SessionView } from "@hive/contracts";
+import { DeleteSessionDialog } from "./components/DeleteSessionDialog";
 import { DetailRail } from "./components/DetailRail";
 import { SessionDetail } from "./components/SessionDetail";
 import { FILTER, SessionList, type Filter } from "./components/SessionList";
@@ -14,6 +16,8 @@ export function App() {
   const [view, setView] = useState<View>(VIEW.SESSIONS);
   const [filter, setFilter] = useState<Filter>(FILTER.ALL);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<SessionView | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const sessions = snapshot?.sessions ?? [];
   // Default selection: whoever is waiting on you, else the first live session.
@@ -36,6 +40,7 @@ export function App() {
             sessions={sessions}
             selectedId={selected?.sessionId ?? null}
             onSelect={setSelectedId}
+            onDelete={setDeleting}
             filter={filter}
             onFilter={setFilter}
             limits={snapshot.limits}
@@ -45,13 +50,30 @@ export function App() {
           {selected ? (
             <>
               <SessionDetail s={selected} now={now} />
-              <DetailRail s={selected} now={now} />
+              <DetailRail s={selected} now={now} onDelete={() => setDeleting(selected)} />
             </>
           ) : (
             <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">No Claude Code sessions are running.</div>
           )}
         </div>
       )}
+      {deleting ? (
+        <DeleteSessionDialog
+          session={deleting}
+          onClose={(message) => {
+            setDeleting(null);
+            if (message) {
+              setToast(message);
+              setTimeout(() => setToast(null), 6000);
+            }
+          }}
+        />
+      ) : null}
+      {toast ? (
+        <div role="status" className="fixed right-6 bottom-6 rounded-xl border border-white/10 bg-zinc-900 px-4 py-3 text-[13px] text-zinc-100 shadow-2xl">
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }

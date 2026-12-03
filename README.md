@@ -33,6 +33,9 @@ pnpm demo         # open http://127.0.0.1:5174
 - **Usage and cost.** Tokens per session and an API-equivalent cost estimate, including
   subagents and advisor calls, within a few percent of Claude Code's own figure.
 - **Plan limits.** Your 5-hour and weekly usage with reset times, straight from Claude Code.
+- **Delete a session.** A trash button on each session, GitHub style: type the session's name
+  to confirm. It stops the Claude Code process and closes its iTerm2 tab; the conversation
+  stays on disk, resumable with `claude --resume <id>`.
 - **Message a session.** Type into a session's terminal from the panel, with guards that
   refuse whenever the text could answer a dialog or run in a shell.
 - **Live.** Updates stream in; the page recovers on its own if the server restarts.
@@ -160,6 +163,11 @@ Hive can type into your terminals, so it is built to be reachable only by you, o
   argument, never inside the script.
 - **Audit.** Every action, sent or refused, is appended to `~/.claude/hive/audit.jsonl`
   with the message length, never its text.
+- **Deleting a session** re-checks everything at click time: the typed name must match (on the
+  server, not only in the UI), the process must be alive with the recorded start time (so a
+  reused pid is never hit) and must be `claude`. It sends SIGTERM, escalating to SIGKILL only
+  if the same process is still running after 5 s. The tab is closed only if nothing but a shell
+  is left in it. Transcripts are never deleted.
 - **Secrets.** Hive never reads `*.key` files or `~/.claude/api-key`.
 - **No outside requests.** Fonts are bundled; the UI talks only to the local server.
 

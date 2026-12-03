@@ -12,7 +12,7 @@ async function post(path: string, body: unknown): Promise<ActionResponse> {
       body: JSON.stringify(body),
     });
     const data = (await res.json().catch(() => null)) as ActionResponse | null;
-    if (res.ok && data?.ok) return { ok: true };
+    if (res.ok && data?.ok) return { ok: true, deleted: data.deleted };
     return { ok: false, code: data?.code ?? REASON.UNREACHABLE };
   } catch {
     return { ok: false, code: REASON.UNREACHABLE };
@@ -24,6 +24,9 @@ export const sendMessage = (sessionId: string, text: string) =>
 
 export const decideApproval = (sessionId: string, approvalId: string, decision: "allow" | "deny") =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/approvals/${encodeURIComponent(approvalId)}`, { decision });
+
+export const deleteSession = (sessionId: string, confirmName: string) =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/delete`, { confirmName });
 
 export const markReviewed = (sessionId: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/reviewed`, {});

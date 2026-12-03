@@ -4,6 +4,7 @@ import { cn } from "../lib/cn";
 import { ago } from "../lib/format";
 import { projectLabel } from "../lib/project";
 import { ACTIVITY_STYLE, needsYou, permissionStyle } from "../lib/status";
+import { TrashIcon } from "./DeleteSessionDialog";
 import { LimitsCard } from "./LimitsCard";
 
 export const FILTER = { ALL: "all", WAITING: "waiting", WORKING: "working" } as const;
@@ -13,7 +14,33 @@ function Chip({ className, children }: { className: string; children: ReactNode 
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px]", className)}>{children}</span>;
 }
 
-function SessionRow({ s, selected, onSelect, now }: { s: SessionView; selected: boolean; onSelect: () => void; now: number }) {
+interface RowProps {
+  s: SessionView;
+  selected: boolean;
+  onSelect: () => void;
+  onDelete: () => void;
+  now: number;
+}
+
+/** The row is a button, so the trash button is its sibling, not its child. */
+function SessionRow({ s, selected, onSelect, onDelete, now }: RowProps) {
+  return (
+    <div className="group relative">
+      <RowButton s={s} selected={selected} onSelect={onSelect} now={now} />
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={`Delete session ${s.name}`}
+        title="Delete session"
+        className="absolute right-2 bottom-2 flex size-8 items-center justify-center rounded-lg text-red-400 opacity-0 hover:bg-red-500/15 hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
+      >
+        <TrashIcon />
+      </button>
+    </div>
+  );
+}
+
+function RowButton({ s, selected, onSelect, now }: Omit<RowProps, "onDelete">) {
   const style = ACTIVITY_STYLE[s.activity];
   const perm = permissionStyle(s.permissionMode);
   return (
@@ -57,6 +84,7 @@ interface SessionListProps {
   sessions: SessionView[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onDelete: (s: SessionView) => void;
   filter: Filter;
   onFilter: (f: Filter) => void;
   limits: PlanLimits;
@@ -64,7 +92,7 @@ interface SessionListProps {
   now: number;
 }
 
-export function SessionList({ sessions, selectedId, onSelect, filter, onFilter, limits, integrations, now }: SessionListProps) {
+export function SessionList({ sessions, selectedId, onSelect, onDelete, filter, onFilter, limits, integrations, now }: SessionListProps) {
   const online = sessions.filter((s) => s.online);
   const waitingCount = online.filter(needsYou).length;
   const visible = sessions.filter(
@@ -125,13 +153,13 @@ export function SessionList({ sessions, selectedId, onSelect, filter, onFilter, 
       {waiting.length > 0 ? <div className="px-2 text-[11px] font-semibold tracking-wider text-attention">NEED YOU</div> : null}
       <div className="flex flex-col gap-1">
         {waiting.map((s) => (
-          <SessionRow key={s.sessionId} s={s} selected={s.sessionId === selectedId} onSelect={() => onSelect(s.sessionId)} now={now} />
+          <SessionRow key={s.sessionId} s={s} selected={s.sessionId === selectedId} onSelect={() => onSelect(s.sessionId)} onDelete={() => onDelete(s)} now={now} />
         ))}
       </div>
       {rest.length > 0 ? <div className="px-2 pt-1 text-[11px] font-semibold tracking-wider text-zinc-500">EVERYTHING ELSE</div> : null}
       <div className="flex flex-col gap-1">
         {rest.map((s) => (
-          <SessionRow key={s.sessionId} s={s} selected={s.sessionId === selectedId} onSelect={() => onSelect(s.sessionId)} now={now} />
+          <SessionRow key={s.sessionId} s={s} selected={s.sessionId === selectedId} onSelect={() => onSelect(s.sessionId)} onDelete={() => onDelete(s)} now={now} />
         ))}
       </div>
       {visible.length === 0 ? <p className="px-2 text-[13px] text-zinc-500">Nothing matches this filter.</p> : null}

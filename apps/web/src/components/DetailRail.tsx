@@ -2,6 +2,7 @@ import type { SessionView } from "@hive/contracts";
 import { cn } from "../lib/cn";
 import { ago, compact, shortPath, totalTokens, usd } from "../lib/format";
 import { ACTIVITY_STYLE, permissionStyle, runningAgents } from "../lib/status";
+import { TrashIcon } from "./DeleteSessionDialog";
 
 function Heading({ children }: { children: string }) {
   return <h2 className="text-xs font-semibold tracking-wider text-zinc-400">{children}</h2>;
@@ -15,7 +16,7 @@ const AGENT_DOT = {
 
 const AGENT_LABEL = { running: "working", done: "done", stale: "inactive" } as const;
 
-export function DetailRail({ s, now }: { s: SessionView; now: number }) {
+export function DetailRail({ s, now, onDelete }: { s: SessionView; now: number; onDelete: () => void }) {
   const style = ACTIVITY_STYLE[s.activity];
   const perm = permissionStyle(s.permissionMode);
   const running = runningAgents(s);
@@ -104,6 +105,14 @@ export function DetailRail({ s, now }: { s: SessionView; now: number }) {
           <br />
           {s.version ? `Claude Code ${s.version}` : ""}
         </div>
+        <button
+          type="button"
+          onClick={onDelete}
+          className="flex min-h-10 items-center justify-center gap-2 rounded-[10px] border border-red-500/40 px-3.5 text-[13px] font-medium text-red-300 hover:bg-red-500/10"
+        >
+          <TrashIcon />
+          Delete session
+        </button>
         {["Restart session", "Bring iTerm2 tab to front"].map((label) => (
           <button
             key={label}

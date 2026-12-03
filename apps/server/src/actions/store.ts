@@ -36,6 +36,44 @@ export class AckStore {
   }
 }
 
+/**
+ * Sessions the human deleted from Hive. Keyed by session id AND pid, so the same
+ * conversation resumed later (new process) shows up again. Persisted atomically.
+ */
+export class HiddenStore {
+  private hidden = new Map<string, number>();
+  private loaded = false;
+
+  constructor(private readonly path: string) {}
+
+  private async load(): Promise<void> {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const raw: unknown = JSON.parse(await readFile(this.path, "utf8"));
+      if (raw && typeof raw === "object") {
+        for (const [k, v] of Object.entries(raw)) if (typeof v === "number") this.hidden.set(k, v);
+      }
+    } catch {
+      // nothing hidden yet
+    }
+  }
+
+  async isHidden(sessionId: string, pid: number): Promise<boolean> {
+    await this.load();
+    return this.hidden.get(sessionId) === pid;
+  }
+
+  async hide(sessionId: string, pid: number): Promise<void> {
+    await this.load();
+    this.hidden.set(sessionId, pid);
+    await mkdir(dirname(this.path), { recursive: true });
+    const tmp = `${this.path}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify(Object.fromEntries(this.hidden), null, 2));
+    await rename(tmp, this.path);
+  }
+}
+
 export interface AuditEntry {
   action: string;
   sessionId: string;

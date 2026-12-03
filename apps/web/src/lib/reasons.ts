@@ -23,6 +23,9 @@ const TEXT: Record<ReasonCode, string> = {
   [REASON.UNREACHABLE]: "Can't reach the local server.",
   [REASON.APPROVAL_GONE]: "That request is no longer waiting: it was answered in the terminal or timed out.",
   [REASON.BAD_DECISION]: "Invalid decision.",
+  [REASON.NAME_MISMATCH]: "The name you typed doesn't match the session's name.",
+  [REASON.NOT_CLAUDE]: "That process isn't Claude Code anymore, so Hive won't stop it.",
+  [REASON.KILL_FAILED]: "The process didn't stop. Close it from its terminal.",
 };
 
 export const reasonText = (code: ReasonCode | undefined | null): string =>

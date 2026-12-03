@@ -5,7 +5,7 @@ import { writeHookAuth } from "./approvals/auth.ts";
 import { ApprovalStore } from "./approvals/store.ts";
 import { itermAdapter } from "./actions/iterm.ts";
 import { ActionService } from "./actions/service.ts";
-import { AckStore } from "./actions/store.ts";
+import { AckStore, HiddenStore } from "./actions/store.ts";
 import { config } from "./config.ts";
 import { createApp } from "./http/app.ts";
 import { DemoSource, demoActions } from "./demo/demo.ts";
@@ -16,13 +16,15 @@ const demo = process.env.HIVE_DEMO === "1";
 
 function real() {
   const acks = new AckStore(config.paths.acksFile);
+  const hidden = new HiddenStore(config.paths.hiddenFile);
   let refresh = () => {};
   const approvals = new ApprovalStore(() => refresh());
-  const service = new SnapshotService(acks, approvals);
+  const service = new SnapshotService(acks, approvals, hidden);
   refresh = () => service.refreshSoon();
   const actions = new ActionService({
     adapter: itermAdapter,
     acks,
+    hidden,
     approvals,
     freshDialog: (id) => service.freshDialog(id),
     refresh: () => service.refreshSoon(),

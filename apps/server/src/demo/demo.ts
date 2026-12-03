@@ -325,6 +325,9 @@ export const demoActions: Actions = {
   async decideApproval(): Promise<ActionResult> {
     return { ok: true };
   },
+  async deleteSession(): Promise<ActionResult> {
+    return { ok: true, deleted: { action: "SIGTERM", tab: "closed" } };
+  },
   async markReviewed(): Promise<ActionResult> {
     return { ok: true };
   },

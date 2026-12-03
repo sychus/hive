@@ -13,6 +13,7 @@ export interface Actions {
   markReviewed(sessionId: string): Promise<ActionResult>;
   waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Decision | null>;
   decideApproval(sessionId: string, approvalId: string, decision: unknown): Promise<ActionResult>;
+  deleteSession(sessionId: string, confirmName: unknown): Promise<ActionResult>;
 }
 
 const SESSION_ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -75,7 +76,7 @@ export function createApp(
 
   const respond = (result: ActionResult): Response =>
     result.ok
-      ? Response.json({ ok: true } satisfies ActionResponse)
+      ? Response.json({ ok: true, deleted: result.deleted } satisfies ActionResponse)
       : Response.json({ ok: false, code: result.code } satisfies ActionResponse, { status: result.status });
 
   app.post("/api/sessions/:id/message", async (c) => {
@@ -94,6 +95,13 @@ export function createApp(
     }
     const body: unknown = await c.req.json().catch(() => null);
     return respond(await actions.decideApproval(id, approvalId, isObject(body) ? body.decision : undefined));
+  });
+
+  app.post("/api/sessions/:id/delete", async (c) => {
+    const id = c.req.param("id");
+    if (!SESSION_ID.test(id)) return c.json({ ok: false, code: REASON.INVALID_SESSION } satisfies ActionResponse, 400);
+    const body: unknown = await c.req.json().catch(() => null);
+    return respond(await actions.deleteSession(id, isObject(body) ? body.confirmName : undefined));
   });
 
   app.post("/api/sessions/:id/reviewed", async (c) => {

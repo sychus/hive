@@ -1,19 +1,38 @@
-import { REASON, type Decision, type ReasonCode } from "@hive/contracts";
+import { REASON, TAB_RESULT, type Decision, type DeleteOutcome, type ReasonCode, type TabResult } from "@hive/contracts";
 import type { ApprovalStore } from "../approvals/store.ts";
 import { config } from "../config.ts";
 import type { DialogState } from "../events/attention.ts";
 import { run } from "../shared/exec.ts";
 import { readSessions } from "../sessions/registry.ts";
 import type { TerminalAdapter } from "./iterm.ts";
+import { onlyShellsInForeground, planDelete } from "./delete.ts";
 import { parseProcessFacts, preflightSend } from "./preflight.ts";
 import { sanitizeMessage } from "./sanitize.ts";
-import { AckStore, audit } from "./store.ts";
+import { AckStore, HiddenStore, audit } from "./store.ts";
 
-export type ActionResult = { ok: true } | { ok: false; status: 400 | 404 | 409 | 502; code: ReasonCode };
+export type ActionResult = { ok: true; deleted?: DeleteOutcome } | { ok: false; status: 400 | 404 | 409 | 502; code: ReasonCode };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+async function waitForExit(pid: number, ms: number): Promise<boolean> {
+  for (let t = 0; t < ms; t += 200) {
+    if (!alive(pid)) return true;
+    await sleep(200);
+  }
+  return !alive(pid);
+}
 
 export interface ActionDeps {
   adapter: TerminalAdapter;
   acks: AckStore;
+  hidden: HiddenStore;
   approvals: ApprovalStore;
   /** Re-reads events.jsonl and the transcript now: never the cached snapshot. */
   freshDialog: (sessionId: string) => Promise<DialogState>;
@@ -71,6 +90,66 @@ export class ActionService {
     if (result !== "ok") return { ok: false, status: 409, code: REASON.APPROVAL_GONE };
     await audit(config.paths.auditFile, { action: "approval_click", sessionId, result: decision, detail: approvalId });
     return { ok: true };
+  }
+
+  /**
+   * Stops a session's claude process and hides it. Every fact is re-read now, never taken
+   * from the snapshot. The transcript stays on disk (resumable with `claude --resume`).
+   */
+  async deleteSession(sessionId: string, confirmName: unknown): Promise<ActionResult> {
+    const session = (await readSessions(config.paths.sessionsDir)).find((s) => s.sessionId === sessionId);
+    const ps = session ? await run("ps", ["-o", "comm=,tty=", "-p", String(session.pid)], { LC_ALL: "C" }) : null;
+    const [comm, tty] = (ps ?? "").trim().split(/\s+/);
+    const processName = comm ? (comm.split("/").at(-1) ?? null) : null;
+    const plan = planDelete(session, confirmName, processName);
+
+    if (plan.kind === "refuse") {
+      await audit(config.paths.auditFile, { action: "delete_session", sessionId, result: "refused", detail: plan.code });
+      return { ok: false, status: plan.code === REASON.SESSION_NOT_FOUND ? 404 : plan.code === REASON.NAME_MISMATCH ? 400 : 409, code: plan.code };
+    }
+    if (!session) return { ok: false, status: 404, code: REASON.SESSION_NOT_FOUND };
+
+    if (plan.kind === "hide") {
+      await this.deps.hidden.hide(sessionId, session.pid);
+      await audit(config.paths.auditFile, { action: "delete_session", sessionId, result: "hidden", detail: session.name });
+      this.deps.refresh();
+      return { ok: true, deleted: { action: "hidden", tab: TAB_RESULT.NONE } };
+    }
+
+    // The tty must be read BEFORE the kill: afterwards only the shell (if any) holds it.
+    const ttyPath = tty && tty !== "??" ? `/dev/${tty}` : null;
+    let signal: "SIGTERM" | "SIGKILL" = "SIGTERM";
+    process.kill(plan.pid, "SIGTERM");
+    if (!(await waitForExit(plan.pid, 5000))) {
+      // Escalate only if it is still the same process (same pid AND start time).
+      const again = (await readSessions(config.paths.sessionsDir)).find((s) => s.sessionId === sessionId);
+      if (again?.online && again.pid === plan.pid) {
+        signal = "SIGKILL";
+        process.kill(plan.pid, "SIGKILL");
+        await waitForExit(plan.pid, 2000);
+      }
+    }
+    if (alive(plan.pid)) {
+      await audit(config.paths.auditFile, { action: "delete_session", sessionId, result: "failed", detail: `${session.name} still running after ${signal}` });
+      return { ok: false, status: 502, code: REASON.KILL_FAILED };
+    }
+
+    let tab: TabResult = TAB_RESULT.NONE;
+    if (ttyPath) {
+      const shellsOnly = onlyShellsInForeground(await run("ps", ["-t", ttyPath.slice(5), "-o", "stat=", "-o", "comm="], { LC_ALL: "C" }));
+      if (shellsOnly === true) tab = (await this.deps.adapter.close(ttyPath)) === "closed" ? TAB_RESULT.CLOSED : TAB_RESULT.NONE;
+      else if (shellsOnly === false) tab = TAB_RESULT.KEPT;
+    }
+
+    await this.deps.hidden.hide(sessionId, session.pid);
+    await audit(config.paths.auditFile, {
+      action: "delete_session",
+      sessionId,
+      result: signal,
+      detail: `${session.name} pid=${plan.pid} tab=${tab}`,
+    });
+    this.deps.refresh();
+    return { ok: true, deleted: { action: signal, tab } };
   }
 
   async markReviewed(sessionId: string): Promise<ActionResult> {
