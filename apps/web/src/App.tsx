@@ -14,6 +14,13 @@ export function App() {
   const { snapshot, connection } = useSnapshot();
   const now = useNow();
   const [view, setView] = useState<View>(VIEW.SESSIONS);
+  // The shell mounts on the first visit to Terminal and then stays alive (hidden) while you
+  // look at sessions: switching tabs must not hang it up.
+  const [terminalOpened, setTerminalOpened] = useState(false);
+  const showView = (v: View) => {
+    if (v === VIEW.TERMINAL) setTerminalOpened(true);
+    setView(v);
+  };
   const [filter, setFilter] = useState<Filter>(FILTER.ALL);
   // A desktop notification opens Hive with ?session=<id>: start on that session.
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("session"));
@@ -27,16 +34,25 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <TopBar snapshot={snapshot} connection={connection} view={view} onView={setView} />
+      <TopBar snapshot={snapshot} connection={connection} view={view} onView={showView} />
 
       {!snapshot ? (
         <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
           {connection === "down" ? "Can't reach the local server. Is `pnpm dev` running?" : "Connecting to the local server…"}
         </div>
-      ) : view === VIEW.TERMINAL ? (
-        <TerminalView events={snapshot.events} hooks={snapshot.integrations.hooks} />
       ) : (
-        <div className="flex min-h-0 flex-1">
+        <>
+          {terminalOpened ? (
+            <div className={view === VIEW.TERMINAL ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+              <TerminalView
+                events={snapshot.events}
+                hooks={snapshot.integrations.hooks}
+                terminal={snapshot.integrations.terminal}
+                visible={view === VIEW.TERMINAL}
+              />
+            </div>
+          ) : null}
+          <div className={view === VIEW.SESSIONS ? "flex min-h-0 flex-1" : "hidden"}>
           <SessionList
             sessions={sessions}
             selectedId={selected?.sessionId ?? null}
@@ -56,7 +72,8 @@ export function App() {
           ) : (
             <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">No Claude Code sessions are running.</div>
           )}
-        </div>
+          </div>
+        </>
       )}
       {deleting ? (
         <DeleteSessionDialog

@@ -14,8 +14,9 @@ export default defineConfig({
     port: webPort,
     strictPort: true,
     proxy: {
+      // ws: the embedded terminal's WebSocket (/api/terminal) goes through the same proxy.
       // changeOrigin rewrites Host to 127.0.0.1:4777, which the server's host allowlist accepts.
-      "/api": { target: `http://127.0.0.1:${apiPort}`, changeOrigin: true },
+      "/api": { target: `http://127.0.0.1:${apiPort}`, changeOrigin: true, ws: true },
     },
   },
 });

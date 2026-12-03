@@ -105,7 +105,7 @@ export class SnapshotService {
       generatedAt: new Date().toISOString(),
       sessions: views.sort((a, b) => Number(b.online) - Number(a.online) || b.startedAt.localeCompare(a.startedAt)),
       limits: mergeLimits(statusline),
-      integrations,
+      integrations: { ...integrations, terminal: true },
       events,
     };
   }

@@ -177,6 +177,8 @@ export interface PlanLimits {
 export interface Integrations {
   hooks: boolean;
   statusline: boolean;
+  /** The embedded terminal is served (never in demo mode). */
+  terminal: boolean;
 }
 
 export interface HookEvent {

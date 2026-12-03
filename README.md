@@ -42,6 +42,8 @@ pnpm demo         # open http://127.0.0.1:5174
   stays on disk, resumable with `claude --resume <id>`.
 - **Message a session.** Type into a session's terminal from the panel, with guards that
   refuse whenever the text could answer a dialog or run in a shell.
+- **Embedded terminal.** A real login shell on this Mac in the Terminal tab, next to the live
+  hook feed. It keeps running while you look at sessions; closing the page hangs it up.
 - **Live.** Updates stream in; the page recovers on its own if the server restarts.
 
 | A session working with two agents in parallel | A finished turn, ready to review |
@@ -190,6 +192,14 @@ Hive can type into your terminals, so it is built to be reachable only by you, o
   reused pid is never hit) and must be `claude`. It sends SIGTERM, escalating to SIGKILL only
   if the same process is still running after 5 s. The tab is closed only if nothing but a shell
   is left in it. Transcripts are never deleted.
+- **The embedded terminal is a real shell**, so its WebSocket (`/api/terminal`) is the most
+  guarded route. Browsers apply neither CORS nor the write guard to a WebSocket upgrade, so it
+  checks the `Origin` itself: only Hive's own UI gets a shell, never another site you have open.
+  Its `Host` must be literally `127.0.0.1:<port>` or `localhost:<port>`, separately from the
+  rest of the server, so the terminal stays closed if Hive is ever put behind a tunnel or proxy
+  without authentication. At most 4 shells at once; each one is hung up (SIGHUP) when its page
+  closes, and all of them when the server stops. Opening and closing are in the audit log,
+  keystrokes never are. Demo mode has no terminal at all.
 - **Secrets.** Hive never reads `*.key` files or `~/.claude/api-key`.
 - **No outside requests.** Fonts are bundled; the UI talks only to the local server.
 
@@ -220,7 +230,7 @@ billed that amount. Measured against Claude Code's own figure it lands within a 
 - [ ] Answer `AskUserQuestion` questions from the panel
 - [x] Desktop notifications, per session
 - [ ] Restart or resume a session in its iTerm2 tab
-- [ ] Embedded terminal
+- [x] Embedded terminal
 - [ ] Remote access over a private network, with mandatory authentication
 
 ## License

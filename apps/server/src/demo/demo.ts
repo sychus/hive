@@ -269,7 +269,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
       sevenDay: { usedPercentage: 41, resetsAt: Math.round(now / 1000) + 4 * 24 * 3600 },
       updatedAt: ago(now, 0),
     },
-    integrations: { hooks: true, statusline: true },
+    integrations: { hooks: true, statusline: true, terminal: false },
     events: [
       event(0, "SubagentStop", "api-gateway", "Explore"),
       event(2, "PermissionRequest", "reviewer", "Bash"),

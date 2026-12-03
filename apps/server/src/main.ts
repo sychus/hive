@@ -1,15 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { serve } from "@hono/node-server";
+import { createNodeWebSocket } from "@hono/node-ws";
 import { allowedOrigins } from "./actions/guard.ts";
 import { writeHookAuth } from "./approvals/auth.ts";
 import { ApprovalStore } from "./approvals/store.ts";
 import { itermAdapter } from "./actions/iterm.ts";
 import { ActionService } from "./actions/service.ts";
-import { AckStore, HiddenStore, WatchStore } from "./actions/store.ts";
+import { AckStore, HiddenStore, WatchStore, audit } from "./actions/store.ts";
 import { config } from "./config.ts";
 import { createApp } from "./http/app.ts";
 import { DemoSource, demoActions } from "./demo/demo.ts";
 import { SnapshotService } from "./snapshot/service.ts";
+import { TerminalManager } from "./terminal/manager.ts";
+import { nodePtySpawn } from "./terminal/pty.ts";
+import { mountTerminal } from "./terminal/route.ts";
 
 /** HIVE_DEMO=1 serves invented sessions and never touches a terminal (see demo/demo.ts). */
 const demo = process.env.HIVE_DEMO === "1";
@@ -39,7 +43,21 @@ service.start();
 
 // A fresh token on every start; the demo has no hook channel at all.
 const hookToken = demo ? null : randomBytes(32).toString("hex");
-const app = createApp(service, config.port, actions, allowedOrigins(config.webPort, config.port), hookToken);
+const origins = allowedOrigins(config.webPort, config.port);
+const app = createApp(service, config.port, actions, origins, hookToken);
+
+// The embedded terminal is a real shell, so the demo never gets one.
+const terminals = demo ? null : new TerminalManager(nodePtySpawn());
+const ws = createNodeWebSocket({ app });
+if (terminals) {
+  mountTerminal(app, ws.upgradeWebSocket, {
+    manager: terminals,
+    port: config.port,
+    origins,
+    audit: (action, pid, result) =>
+      void audit(config.paths.auditFile, { action, sessionId: pid ? `pty:${pid}` : "pty", result }).catch(() => {}),
+  });
+}
 
 // Explicit hostname: Node's default would listen on every interface.
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
@@ -48,6 +66,7 @@ const server = serve({ fetch: app.fetch, hostname: config.host, port: config.por
   // let a second instance (port already taken) overwrite the token of the live one, and die.
   if (hookToken) void writeHookAuth(config.paths.hookAuthFile, config.port, hookToken);
 });
+ws.injectWebSocket(server as unknown as Parameters<typeof ws.injectWebSocket>[0]);
 // Node cuts any request after 300 s by default (requestTimeout). The approval hook long-polls
 // for up to approvalWaitMs, so the server must allow longer than that or the wait dies at 5 min.
 const http = server as unknown as { requestTimeout: number; headersTimeout: number };
@@ -58,6 +77,7 @@ server.on("error", (error) => {
 });
 
 const shutdown = () => {
+  terminals?.closeAll();
   service.stop();
   process.exit(0);
 };

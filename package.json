@@ -15,5 +15,10 @@
   "packageManager": "pnpm@10.23.0",
   "devDependencies": {
     "typescript": "^7.0.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "node-pty"
+    ]
   }
 }
