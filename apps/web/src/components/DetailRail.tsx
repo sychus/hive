@@ -4,6 +4,7 @@ import { ago, compact, shortPath, totalTokens, usd } from "../lib/format";
 import { ACTIVITY_STYLE, permissionStyle, runningAgents } from "../lib/status";
 import { TrashIcon } from "./DeleteSessionDialog";
 import { NotifyToggle } from "./NotifyToggle";
+import { TicketRow } from "./TicketRow";
 
 function Heading({ children }: { children: string }) {
   return <h2 className="text-xs font-semibold tracking-wider text-zinc-400">{children}</h2>;
@@ -46,6 +47,7 @@ export function DetailRail({ s, now, onDelete }: { s: SessionView; now: number; 
       <section className="flex flex-col gap-2.5">
         <Heading>STATUS</Heading>
         <div className="overflow-hidden rounded-xl border border-white/7 bg-panel/60">
+          <TicketRow key={s.sessionId} sessionId={s.sessionId} ticket={s.ticket} />
           {statusRows.map((r) => (
             <div key={r.label} className="flex items-center gap-2.5 border-b border-white/5 px-3 py-2.5 last:border-b-0">
               <span className={cn("size-2 flex-none rounded-full", r.dot)} />

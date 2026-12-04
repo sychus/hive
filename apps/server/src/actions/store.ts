@@ -120,3 +120,40 @@ export async function audit(path: string, entry: AuditEntry): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await appendFile(path, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
 }
+
+/** Tickets pinned by hand per session (sessionId → key). Persisted atomically. */
+export class TicketStore {
+  private pinned = new Map<string, string>();
+  private loaded = false;
+
+  constructor(private readonly path: string) {}
+
+  private async load(): Promise<void> {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const raw: unknown = JSON.parse(await readFile(this.path, "utf8"));
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        for (const [id, key] of Object.entries(raw)) if (typeof key === "string") this.pinned.set(id, key);
+      }
+    } catch {
+      // nothing pinned yet
+    }
+  }
+
+  async get(sessionId: string): Promise<string | null> {
+    await this.load();
+    return this.pinned.get(sessionId) ?? null;
+  }
+
+  /** null unpins: the session goes back to the detected ticket. */
+  async set(sessionId: string, key: string | null): Promise<void> {
+    await this.load();
+    if (key) this.pinned.set(sessionId, key);
+    else this.pinned.delete(sessionId);
+    await mkdir(dirname(this.path), { recursive: true });
+    const tmp = `${this.path}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify(Object.fromEntries(this.pinned), null, 2));
+    await rename(tmp, this.path);
+  }
+}

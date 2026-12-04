@@ -31,6 +31,10 @@ export const deleteSession = (sessionId: string, confirmName: string) =>
 export const setNotify = (sessionId: string, enabled: boolean) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/notify`, { enabled });
 
+/** Pins a ticket to a session, or unpins it (null) to go back to the detected one. */
+export const setTicket = (sessionId: string, ticket: string | null) =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/ticket`, { ticket });
+
 export const markReviewed = (sessionId: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/reviewed`, {});
 

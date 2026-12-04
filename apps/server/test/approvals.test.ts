@@ -60,6 +60,7 @@ function appWithStore(store: ApprovalStore) {
     },
     deleteSession: async () => ({ ok: true }),
     setNotify: async () => ({ ok: true }),
+    setTicket: async () => ({ ok: true }),
   };
   const service = { current: () => null, build: async () => ({}) as never, subscribe: () => () => {} };
   return createApp(service as never, 4777, actions, allowedOrigins(5173, 4777), TOKEN);

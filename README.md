@@ -29,6 +29,10 @@ pnpm demo         # open http://127.0.0.1:5174
   time; whichever you answer first wins.
 - **Every session at a glance.** Project and branch, working or idle, online or closed,
   permission mode (auto, plan, accept edits), and whether Remote Control is on.
+- **Which ticket each session is on.** A chip in the list and a row in the status card: the
+  latest ticket you typed in that session (`ATS-847`), else the one in its git branch. Pin the
+  right one by hand when Hive can't tell. Which prefixes count and where a key links to are
+  yours to set in `~/.claude/hive/config.json` (see [Ticket tracking](#ticket-tracking)).
 - **Subagents.** Which ones are working right now, which finished, and what each one costs.
   Each subagent's prompts are tracked on their own: two background agents asking at once give
   two cards, and one finishing never hides the other's pending prompt. A session whose main
@@ -148,6 +152,25 @@ notifications**. Tick the bell on a session in Hive and you're set.
 Without `terminal-notifier`, Hive falls back to `osascript`. On recent macOS those
 notifications are often dropped silently when they come from a terminal, which is why
 `terminal-notifier` is the recommended path.
+
+## Ticket tracking
+
+Hive reads the ticket keys you type in a session's prompts (never what tools looked up, never
+the "continued from a previous conversation" recap) and shows the latest one. Tell it which
+prefixes count and where a key links to in `~/.claude/hive/config.json`:
+
+```json
+{
+  "tickets": {
+    "prefixes": ["ATS", "CAT5"],
+    "url": "https://your-company.atlassian.net/browse/{key}"
+  }
+}
+```
+
+Both are optional. Without `prefixes`, any `ABC-123` counts except shapes that never are
+tickets (`UTF-8`, `SHA-256`...). Without `url`, keys aren't links. Changes apply on the next
+refresh, no restart. A ticket pinned by hand in the status card always wins.
 
 ## Development
 

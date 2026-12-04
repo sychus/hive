@@ -1,6 +1,11 @@
 import { THREAD_ROLE, type ThreadMessage, type TokenUsage } from "@hive/contracts";
 import { addCost, addUsage, costOf, emptyUsage, isZero, type CostTotal } from "../pricing/pricing.ts";
 import { isObject, num, str, type JsonObject } from "../shared/json.ts";
+import { promptText, type TicketMention } from "../tickets/tickets.ts";
+
+/** Key-shaped tokens in what the person typed; filtered by the ticket config only when read. */
+const KEY_TOKEN = /\b[A-Z][A-Z0-9]{1,9}-\d{1,7}\b/g;
+const MENTIONS_KEPT = 50;
 
 interface MessageUsage {
   model: string;
@@ -42,6 +47,8 @@ export interface TranscriptState {
   thread: Map<string, ThreadMessage>;
   pending: PendingActivity;
   activitySeq: number;
+  /** Ticket-shaped keys the person typed, oldest first (bounded). */
+  ticketMentions: TicketMention[];
 }
 
 export const createTranscriptState = (): TranscriptState => ({
@@ -52,6 +59,7 @@ export const createTranscriptState = (): TranscriptState => ({
   thread: new Map(),
   pending: { counts: new Map(), at: null },
   activitySeq: 0,
+  ticketMentions: [],
 });
 
 function readUsage(raw: unknown): TokenUsage | null {
@@ -112,6 +120,11 @@ export function applyLine(state: TranscriptState, o: JsonObject): void {
   }
 
   if (type === "user") {
+    const typed = promptText(o);
+    if (typed) {
+      for (const [key] of typed.matchAll(KEY_TOKEN)) state.ticketMentions.push({ key, at });
+      if (state.ticketMentions.length > MENTIONS_KEPT) state.ticketMentions.splice(0, state.ticketMentions.length - MENTIONS_KEPT);
+    }
     const text = userText(o);
     if (!text) return;
     if (at) state.lastActivityAt = at;
@@ -162,6 +175,7 @@ export interface TranscriptSummary {
   model: string | null;
   lastActivityAt: string | null;
   thread: ThreadMessage[];
+  ticketMentions: TicketMention[];
 }
 
 export function summarize(state: TranscriptState, threadLimit: number): TranscriptSummary {
@@ -184,5 +198,6 @@ export function summarize(state: TranscriptState, threadLimit: number): Transcri
     model: state.model,
     lastActivityAt: state.lastActivityAt,
     thread: thread.slice(-threadLimit),
+    ticketMentions: state.ticketMentions,
   };
 }

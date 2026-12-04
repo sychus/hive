@@ -6,7 +6,7 @@ import { writeHookAuth } from "./approvals/auth.ts";
 import { ApprovalStore } from "./approvals/store.ts";
 import { itermAdapter } from "./actions/iterm.ts";
 import { ActionService } from "./actions/service.ts";
-import { AckStore, HiddenStore, WatchStore, audit } from "./actions/store.ts";
+import { AckStore, HiddenStore, TicketStore, WatchStore, audit } from "./actions/store.ts";
 import { config } from "./config.ts";
 import { createApp } from "./http/app.ts";
 import { DemoSource, demoActions } from "./demo/demo.ts";
@@ -24,15 +24,17 @@ function real() {
   const acks = new AckStore(config.paths.acksFile);
   const hidden = new HiddenStore(config.paths.hiddenFile);
   const watched = new WatchStore(config.paths.watchedFile);
+  const tickets = new TicketStore(config.paths.ticketsFile);
   let refresh = () => {};
   const approvals = new ApprovalStore(() => refresh());
-  const service = new SnapshotService(acks, approvals, hidden, watched);
+  const service = new SnapshotService(acks, approvals, hidden, watched, tickets);
   refresh = () => service.refreshSoon();
   const actions = new ActionService({
     adapter: itermAdapter,
     acks,
     hidden,
     watched,
+    tickets,
     approvals,
     freshDialog: (id) => service.freshDialog(id),
     refresh: () => service.refreshSoon(),

@@ -61,6 +61,11 @@ function RowButton({ s, selected, onSelect, now }: Omit<RowProps, "onDelete">) {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-sm font-semibold">{s.name}</span>
+          {s.ticket ? (
+            <span className="flex-none rounded-md bg-sky-400/12 px-1.5 py-px font-mono text-[11px] text-sky-300" title={`Working on ${s.ticket.key}`}>
+              {s.ticket.key}
+            </span>
+          ) : null}
           <span className="flex-1" />
           <span className="font-mono text-[11px] text-zinc-500">{ago(s.lastActivityAt, now)}</span>
         </span>

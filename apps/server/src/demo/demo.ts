@@ -72,6 +72,7 @@ function base(now: number, s: Partial<SessionView> & Pick<SessionView, "name" | 
     sessionId: `00000000-0000-4000-8000-${String(s.pid).padStart(12, "0")}`,
     cwd: `/Users/you/code/${s.name}`,
     git: { repoName: s.name, repoRoot: `/Users/you/code/${s.name}`, branch: "main" },
+    ticket: null,
     online: true,
     activity: ACTIVITY.IDLE,
     rawStatus: "idle",
@@ -102,6 +103,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
   const sessions: SessionView[] = [
     base(now, {
       name: "reviewer",
+      ticket: { key: "WEB-482", source: "prompt", url: "https://example.atlassian.net/browse/WEB-482" },
       pid: 41210,
       notify: true,
       cwd: "/Users/you/code/web-dashboard",
@@ -138,6 +140,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     }),
     base(now, {
       name: "api-gateway",
+      ticket: { key: "PAY-2031", source: "branch", url: "https://example.atlassian.net/browse/PAY-2031" },
       pid: 38112,
       notify: true,
       cwd: "/Users/you/code/payments-api",
@@ -174,6 +177,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     }),
     base(now, {
       name: "docs-writer",
+      ticket: { key: "DS-118", source: "pinned", url: "https://example.atlassian.net/browse/DS-118" },
       pid: 39877,
       cwd: "/Users/you/code/design-system",
       git: { repoName: "design-system", repoRoot: "/Users/you/code/design-system", branch: "docs/tokens-v2" },
@@ -352,6 +356,9 @@ export class DemoSource {
 /** Demo actions never touch a terminal: they answer like the real ones would. */
 export const demoActions: Actions = {
   async sendMessage(): Promise<ActionResult> {
+    return { ok: true };
+  },
+  async setTicket(): Promise<ActionResult> {
     return { ok: true };
   },
   async waitForApproval() {

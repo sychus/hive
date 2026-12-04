@@ -24,6 +24,7 @@ const TEXT: Record<ReasonCode, string> = {
   [REASON.APPROVAL_GONE]: "That request is no longer waiting: it was answered in the terminal or timed out.",
   [REASON.BAD_DECISION]: "Invalid decision.",
   [REASON.BAD_ANSWERS]: "Every question needs an answer from its own options.",
+  [REASON.BAD_TICKET]: "That doesn't look like a ticket key (e.g. ATS-847).",
   [REASON.NAME_MISMATCH]: "The name you typed doesn't match the session's name.",
   [REASON.NOT_CLAUDE]: "That process isn't Claude Code anymore, so Hive won't stop it.",
   [REASON.KILL_FAILED]: "The process didn't stop. Close it from its terminal.",

@@ -45,6 +45,9 @@ export const config = {
     hookAuthFile: join(dataDir, "hook-auth.json"),
     hiddenFile: join(dataDir, "hidden.json"),
     watchedFile: join(dataDir, "watched.json"),
+    ticketsFile: join(dataDir, "tickets.json"),
+    /** The user's own settings (ticket prefixes and link). Re-read when it changes. */
+    configFile: join(dataDir, "config.json"),
   },
 } as const;
 

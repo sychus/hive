@@ -8,6 +8,7 @@ import { projectLabel } from "../lib/project";
 import { ACTIVITY_STYLE } from "../lib/status";
 import { ApprovalCard } from "./ApprovalCard";
 import { QuestionCard } from "./QuestionCard";
+import { TicketKey } from "./TicketRow";
 import { Composer } from "./Composer";
 
 const ATTENTION_COPY = {
@@ -107,6 +108,7 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex items-center gap-2.5">
             <h1 className="text-[22px] font-semibold tracking-tight">{s.name}</h1>
+            {s.ticket ? <TicketKey ticket={s.ticket} className="rounded-md bg-sky-400/12 px-2 py-0.5 text-[13px] text-sky-300" /> : null}
             <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", style.chip)}>{style.label}</span>
           </div>
           <div className="truncate font-mono text-xs text-zinc-400">

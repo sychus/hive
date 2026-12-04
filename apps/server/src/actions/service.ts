@@ -8,7 +8,8 @@ import type { TerminalAdapter } from "./iterm.ts";
 import { onlyShellsInForeground, planDelete } from "./delete.ts";
 import { parseProcessFacts, preflightSend } from "./preflight.ts";
 import { sanitizeMessage } from "./sanitize.ts";
-import { AckStore, HiddenStore, WatchStore, audit } from "./store.ts";
+import { AckStore, HiddenStore, TicketStore, WatchStore, audit } from "./store.ts";
+import { isTicketKey } from "../tickets/tickets.ts";
 
 export type ActionResult = { ok: true; deleted?: DeleteOutcome } | { ok: false; status: 400 | 404 | 409 | 502; code: ReasonCode };
 
@@ -34,6 +35,7 @@ export interface ActionDeps {
   acks: AckStore;
   hidden: HiddenStore;
   watched: WatchStore;
+  tickets: TicketStore;
   approvals: ApprovalStore;
   /** Re-reads events.jsonl and the transcript now: never the cached snapshot. */
   freshDialog: (sessionId: string) => Promise<DialogState>;
@@ -68,6 +70,16 @@ export class ActionService {
     });
     this.deps.refresh();
     return sent.ok ? { ok: true } : { ok: false, status: 502, code: sent.code };
+  }
+
+  /** Pins a ticket to a session by hand, or unpins it (null) to go back to the detected one. */
+  async setTicket(sessionId: string, ticket: unknown): Promise<ActionResult> {
+    const key = typeof ticket === "string" ? ticket.trim().toUpperCase() : ticket;
+    if (key !== null && !isTicketKey(key)) return { ok: false, status: 400, code: REASON.BAD_TICKET };
+    await this.deps.tickets.set(sessionId, key);
+    await audit(config.paths.auditFile, { action: "ticket", sessionId, result: key ? "pinned" : "unpinned", detail: key ?? "" });
+    this.deps.refresh();
+    return { ok: true };
   }
 
   /** Called by the PermissionRequest hook; resolves when the human decides, or with null. */

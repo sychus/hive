@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { AGENT_STATE, ATTENTION_KIND, REASON, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
-import type { AckStore, HiddenStore, WatchStore } from "../actions/store.ts";
+import { AGENT_STATE, ATTENTION_KIND, REASON, TICKET_SOURCE, type SessionTicket, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
+import type { AckStore, HiddenStore, TicketStore, WatchStore } from "../actions/store.ts";
+import { TicketConfigFile, branchTicket, latestTicket, ticketUrl, type TicketConfig } from "../tickets/tickets.ts";
 import { showNotification, transitionNotifications, type DesktopNotification } from "../notifications/notify.ts";
 import type { ApprovalStore } from "../approvals/store.ts";
 import { readAgents } from "../agents/tracker.ts";
@@ -51,6 +52,7 @@ export class SnapshotService {
   private lastJson = "";
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  private ticketConfig = new TicketConfigFile(config.paths.configFile);
   private terminalPersistent = false;
 
   /** Set once at startup, when main.ts knows which terminal backend it got. */
@@ -63,6 +65,7 @@ export class SnapshotService {
     private readonly approvals: ApprovalStore,
     private readonly hidden: HiddenStore,
     private readonly watched: WatchStore,
+    private readonly tickets: TicketStore,
     private readonly notify: (n: DesktopNotification) => void = (n) =>
       showNotification(n, `http://127.0.0.1:${config.webPort}/?session=${encodeURIComponent(n.sessionId)}`),
   ) {}
@@ -103,8 +106,9 @@ export class SnapshotService {
     const visible = await Promise.all(all.map(async (s) => ((await this.hidden.isHidden(s.sessionId, s.pid)) ? null : s)));
     const sessions = visible.filter((s): s is LiveSession => s !== null);
     const statuslineCost = new Map(statusline.map((r) => [r.sessionId, r.costUsd]));
+    const tickets = await this.ticketConfig.get();
 
-    const views = await Promise.all(sessions.map((s) => this.view(s, statuslineCost.get(s.sessionId) ?? null)));
+    const views = await Promise.all(sessions.map((s) => this.view(s, statuslineCost.get(s.sessionId) ?? null, tickets)));
     this.transcripts.retain(new Set(views.flatMap((v) => [v.sessionId, ...v.agents.map((a) => `agent:${a.id}`)])));
 
     const names = new Map(views.map((v) => [v.sessionId, v.name]));
@@ -128,7 +132,17 @@ export class SnapshotService {
     };
   }
 
-  private async view(s: LiveSession, statuslineCostUsd: number | null): Promise<SessionView> {
+  /** Pinned by hand wins; then the latest ticket typed in a prompt; then the git branch. */
+  private async ticketFor(sessionId: string, mentions: { key: string; at: string | null }[], branch: string | null, cfg: TicketConfig): Promise<SessionTicket | null> {
+    const pinned = await this.tickets.get(sessionId);
+    if (pinned) return { key: pinned, source: TICKET_SOURCE.PINNED, url: ticketUrl(pinned, cfg) };
+    const typed = latestTicket(mentions, cfg);
+    if (typed) return { key: typed, source: TICKET_SOURCE.PROMPT, url: ticketUrl(typed, cfg) };
+    const fromBranch = branchTicket(branch, cfg);
+    return fromBranch ? { key: fromBranch, source: TICKET_SOURCE.BRANCH, url: ticketUrl(fromBranch, cfg) } : null;
+  }
+
+  private async view(s: LiveSession, statuslineCostUsd: number | null, ticketConfig: TicketConfig): Promise<SessionView> {
     const [git, path] = await Promise.all([gitInfo(s.cwd), this.transcripts.pathFor(s.sessionId)]);
     const summary = path ? await this.transcripts.summary(s.sessionId, path, config.threadLimit) : null;
     const agents = path
@@ -193,6 +207,7 @@ export class SnapshotService {
       thread: summary?.thread ?? [],
       attention,
       approvals,
+      ticket: await this.ticketFor(s.sessionId, summary?.ticketMentions ?? [], git.branch, ticketConfig),
       notify: await this.watched.has(s.sessionId),
       messageBlocked:
         approvals.length === 0

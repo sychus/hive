@@ -62,6 +62,7 @@ export const REASON = {
   APPROVAL_GONE: "approval_gone",
   BAD_DECISION: "bad_decision",
   BAD_ANSWERS: "bad_answers",
+  BAD_TICKET: "bad_ticket",
   NAME_MISMATCH: "name_mismatch",
   NOT_CLAUDE: "not_claude",
   KILL_FAILED: "kill_failed",
@@ -182,6 +183,7 @@ export interface SessionView {
   attention: Attention | null;
   /** Permission requests that can be approved or denied from Hive right now. */
   approvals: ApprovalRequest[];
+  ticket: SessionTicket | null;
   /** Desktop notifications are on for this session (the per-session checkbox). */
   notify: boolean;
   /** Why the composer is disabled for this session, or null when sending is allowed. Re-checked on send. */
@@ -206,6 +208,18 @@ export interface Integrations {
   terminal: boolean;
   /** Its shells run in Hive's own tmux: they survive a closed page and a server restart. */
   terminalPersistent: boolean;
+}
+
+export const TICKET_SOURCE = { PINNED: "pinned", PROMPT: "prompt", BRANCH: "branch" } as const;
+export type TicketSource = (typeof TICKET_SOURCE)[keyof typeof TICKET_SOURCE];
+
+/** The ticket a session is working on. */
+export interface SessionTicket {
+  key: string;
+  /** Pinned by you, the latest one you typed in a prompt, or the git branch's name. */
+  source: TicketSource;
+  /** From your config's link template; null without one. */
+  url: string | null;
 }
 
 /** One tab of the embedded terminal (a session in Hive's own tmux). */
