@@ -83,8 +83,8 @@ export class ActionService {
   }
 
   /** Called by the PermissionRequest hook; resolves when the human decides, or with null. */
-  async waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Verdict | null> {
-    const verdict = await this.deps.approvals.wait(sessionId, toolName, input, config.approvalWaitMs, signal);
+  async waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal, agentId: string | null = null): Promise<Verdict | null> {
+    const verdict = await this.deps.approvals.wait(sessionId, toolName, input, config.approvalWaitMs, signal, agentId);
     await audit(config.paths.auditFile, {
       action: "approval",
       sessionId,

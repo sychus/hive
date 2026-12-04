@@ -12,7 +12,7 @@ import type { SnapshotService } from "../snapshot/service.ts";
 export interface Actions {
   sendMessage(sessionId: string, text: unknown): Promise<ActionResult>;
   markReviewed(sessionId: string): Promise<ActionResult>;
-  waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Verdict | null>;
+  waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal, agentId?: string | null): Promise<Verdict | null>;
   decideApproval(sessionId: string, approvalId: string, decision: unknown, answers?: unknown): Promise<ActionResult>;
   deleteSession(sessionId: string, confirmName: unknown): Promise<ActionResult>;
   setNotify(sessionId: string, enabled: unknown): Promise<ActionResult>;
@@ -20,6 +20,7 @@ export interface Actions {
 }
 
 const SESSION_ID = /^[A-Za-z0-9-]{8,64}$/;
+const AGENT_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 /**
  * Only requests addressed to this machine by name are served. Blocks DNS rebinding:
@@ -63,7 +64,9 @@ export function createApp(
     const sessionId = isObject(body) ? str(body.session_id) : null;
     const toolName = isObject(body) ? str(body.tool_name) : null;
     if (!sessionId || !SESSION_ID.test(sessionId) || !toolName) return c.json({ decision: null }, 400);
-    const verdict = await actions.waitForApproval(sessionId, toolName, isObject(body) ? body.tool_input : null, c.req.raw.signal);
+    const rawAgent = isObject(body) ? str(body.agent_id) : null;
+    const agentId = rawAgent && AGENT_ID.test(rawAgent) ? rawAgent : null;
+    const verdict = await actions.waitForApproval(sessionId, toolName, isObject(body) ? body.tool_input : null, c.req.raw.signal, agentId);
     return c.json(verdict ?? { decision: null });
   });
 

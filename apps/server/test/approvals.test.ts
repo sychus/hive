@@ -206,6 +206,21 @@ describe("scripts/permission-hook.mjs", () => {
     }
   });
 
+  it("tells Hive which subagent asked (agent_id), so the right prompt is resolved", async () => {
+    let body = "";
+    const { out } = await runHook(
+      (res) => {
+        const req = (res as unknown as { req: import("node:http").IncomingMessage }).req;
+        req.on("data", (c) => (body += c));
+        req.on("end", () => json({ decision: "deny" })(res));
+      },
+      undefined,
+      { ...BASH, agent_id: "a549e20e2304f4011" },
+    );
+    expect(JSON.parse(body).agent_id).toBe("a549e20e2304f4011");
+    expect(JSON.parse(out).hookSpecificOutput.decision.behavior).toBe("deny");
+  });
+
   it("survives a Hive restart: a cut connection is retried and the next answer counts", async () => {
     let calls = 0;
     const { code, out } = await runHook((res) => {

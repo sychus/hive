@@ -17,6 +17,7 @@
  * A server that stays unreachable for 30 s is treated as gone, not restarting.
  */
 import { readFileSync } from "node:fs";
+import { request } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -54,26 +55,55 @@ function answersFrom(value) {
 }
 
 /**
+ * POST with node:http, NOT fetch: Node's fetch (undici) gives up on a response whose headers
+ * take more than 300 s (headersTimeout), and this request is a long-poll that waits for a
+ * human for up to ~10 min. Measured: every wait was cut at exactly 301 s. http.request has no
+ * such limit; our own deadline is the only one.
+ */
+function post(auth, body) {
+  return new Promise((resolve) => {
+    const req = request(
+      {
+        host: "127.0.0.1",
+        port: auth.port,
+        path: "/api/hook/permission",
+        method: "POST",
+        headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), "x-hive-token": auth.token },
+      },
+      (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => (text += chunk));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, text }));
+        res.on("error", () => resolve("retry"));
+      },
+    );
+    const timer = setTimeout(() => {
+      req.destroy();
+      resolve(null); // our own deadline: stop waiting, the terminal stays in charge
+    }, Math.max(1, deadline - Date.now()));
+    req.on("error", () => resolve("retry")); // refused or reset: the server is restarting
+    req.on("close", () => clearTimeout(timer));
+    req.end(body);
+  });
+}
+
+/**
  * One registration. Returns { decision: "allow" | "deny", answers? } for a click, null for an
- * answer that means "stop waiting" (server timeout, request gone), or "retry" when the server
- * went away.
+ * answer that means "stop waiting" (server timeout, request gone, our deadline), or "retry"
+ * when the server went away.
  */
 async function ask(auth, body) {
-  let res;
-  try {
-    res = await fetch(`http://127.0.0.1:${auth.port}/api/hook/permission`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-hive-token": auth.token },
-      body,
-      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
-    });
-  } catch (err) {
-    // Our own deadline: done. Connection refused/reset: the server is restarting.
-    return err?.name === "TimeoutError" ? null : "retry";
-  }
+  const res = await post(auth, body);
+  if (res === null || res === "retry") return res;
   if (res.status === 401) return "retry"; // stale token from before a restart
-  if (!res.ok) return null;
-  const reply = await res.json().catch(() => null);
+  if (res.status < 200 || res.status >= 300) return null;
+  let reply = null;
+  try {
+    reply = JSON.parse(res.text);
+  } catch {
+    return null;
+  }
   const decision = reply?.decision;
   if (decision !== "allow" && decision !== "deny") return null;
   return { decision, answers: answersFrom(reply.answers) };
@@ -105,7 +135,8 @@ async function main() {
 
   // No auth file at all → Hive isn't running now: don't hang around waiting for it.
   if (!readAuth()) return;
-  const body = JSON.stringify({ session_id: input.session_id, tool_name: input.tool_name, tool_input: input.tool_input });
+  // agent_id: which subagent asked (absent for the main agent), so Hive resolves the right prompt.
+  const body = JSON.stringify({ session_id: input.session_id, agent_id: input.agent_id ?? null, tool_name: input.tool_name, tool_input: input.tool_input });
 
   let unreachableSince = null;
   while (Date.now() < deadline) {

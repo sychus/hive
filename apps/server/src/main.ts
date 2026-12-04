@@ -26,9 +26,14 @@ function real() {
   const watched = new WatchStore(config.paths.watchedFile);
   const tickets = new TicketStore(config.paths.ticketsFile);
   let refresh = () => {};
-  const approvals = new ApprovalStore(() => refresh());
+  let resolved: (sessionId: string, agentId: string | null, at: string) => void = () => {};
+  const approvals = new ApprovalStore(
+    () => refresh(),
+    (sessionId, agentId, at) => resolved(sessionId, agentId, at),
+  );
   const service = new SnapshotService(acks, approvals, hidden, watched, tickets);
   refresh = () => service.refreshSoon();
+  resolved = (sessionId, agentId, at) => service.markResolved(sessionId, agentId, at);
   const actions = new ActionService({
     adapter: itermAdapter,
     acks,

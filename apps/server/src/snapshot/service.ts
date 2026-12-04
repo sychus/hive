@@ -17,10 +17,21 @@ import { TranscriptStore } from "../transcripts/store.ts";
 import { listTabs } from "../terminal/tmux.ts";
 import { homedir } from "node:os";
 
-/** When each agent last wrote its transcript: the main agent's summary, or the subagent's own file. */
-function activityLookup(mainLastAt: string | null, agents: { id: string; lastActivityAt: string | null }[]): ActivityOf {
+const later = (a: string | null | undefined, b: string | null | undefined) => (!a ? (b ?? null) : !b ? a : a > b ? a : b);
+
+/**
+ * When each agent last moved on: its transcript (the main agent's summary, or the subagent's
+ * own file), or the moment Hive itself saw its prompt resolved, whichever is later. The second
+ * matters: right after you answer, the transcript only shows a tool result, which isn't proof
+ * on its own (a parallel tool's result can land while another prompt still waits).
+ */
+function activityLookup(
+  mainLastAt: string | null,
+  agents: { id: string; lastActivityAt: string | null }[],
+  resolvedAt: (agentId: string | null) => string | null = () => null,
+): ActivityOf {
   const byId = new Map(agents.map((a) => [a.id, a.lastActivityAt]));
-  return (agentId) => (agentId ? (byId.get(agentId) ?? null) : mainLastAt);
+  return (agentId) => later(agentId ? (byId.get(agentId) ?? null) : mainLastAt, resolvedAt(agentId));
 }
 
 /** A finished turn the human already marked as reviewed is no longer surfaced. */
@@ -52,6 +63,18 @@ export class SnapshotService {
   private lastJson = "";
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  /** sessionId|agent → when Hive saw that agent's prompt resolved (clicked, or answered in the terminal). */
+  private resolved = new Map<string, string>();
+
+  /** Wired to ApprovalStore: Hive knows this prompt is closed, don't wait for the transcript. */
+  markResolved(sessionId: string, agentId: string | null, at: string): void {
+    this.resolved.set(`${sessionId}|${agentId ?? "main"}`, at);
+    this.refreshSoon();
+  }
+
+  private resolvedFor(sessionId: string) {
+    return (agentId: string | null) => this.resolved.get(`${sessionId}|${agentId ?? "main"}`) ?? null;
+  }
   private ticketConfig = new TicketConfigFile(config.paths.configFile);
   private terminalPersistent = false;
 
@@ -88,7 +111,7 @@ export class SnapshotService {
     const path = await this.transcripts.pathFor(sessionId);
     const summary = path ? await this.transcripts.summary(sessionId, path, config.threadLimit) : null;
     const agents = path ? await readAgents(path, sessionId, true, this.transcripts, config.agentActiveWindowMs) : [];
-    return dialogState(this.events.forSession(sessionId), activityLookup(summary?.lastActivityAt ?? null, agents));
+    return dialogState(this.events.forSession(sessionId), activityLookup(summary?.lastActivityAt ?? null, agents, this.resolvedFor(sessionId)));
   }
 
   refreshSoon(): void {
@@ -158,7 +181,7 @@ export class SnapshotService {
     }
 
     const events = this.events.forSession(s.sessionId);
-    const activityOf = activityLookup(summary?.lastActivityAt ?? null, agents);
+    const activityOf = activityLookup(summary?.lastActivityAt ?? null, agents, this.resolvedFor(s.sessionId));
     const dialog = dialogState(events, activityOf);
     const pending = deriveAttention(events, activityOf);
     const approvals = s.online ? this.approvals.forSession(s.sessionId) : [];

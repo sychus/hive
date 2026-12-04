@@ -14,6 +14,7 @@ export interface Verdict {
 interface Pending {
   request: ApprovalRequest;
   sessionId: string;
+  agentId: string | null;
   settle: (verdict: Verdict | null) => void;
 }
 
@@ -43,22 +44,40 @@ export type DecideResult = "ok" | "gone" | "bad_answers";
  * Permission requests waiting for a click. In memory only: a restart drops them, and the
  * hook then exits without a decision, so the prompt is simply answered in the terminal.
  */
+/**
+ * The hook gives up on its own at ~580 s (its deadline) and the server at timeoutMs (590 s).
+ * A hook that goes away well before that was killed by Claude Code because the prompt was
+ * answered in the terminal; one that goes away near the limit just gave up, and the prompt is
+ * still open. This margin tells the two apart.
+ */
+const GAVE_UP_MARGIN_MS = 30_000;
+
+/** Called when Hive KNOWS a prompt is no longer open: clicked here, or answered in the terminal. */
+export type OnResolved = (sessionId: string, agentId: string | null, at: string) => void;
+
 export class ApprovalStore {
   private pending = new Map<string, Pending>();
 
-  constructor(private readonly onChange: () => void = () => {}) {}
+  constructor(
+    private readonly onChange: () => void = () => {},
+    private readonly onResolved: OnResolved = () => {},
+  ) {}
 
   /**
    * Registers a request and resolves with the human's decision, or null when it times out
    * or the hook goes away (the terminal answered first). Never resolves to a decision by itself.
    */
-  wait(sessionId: string, toolName: string, input: unknown, timeoutMs: number, signal?: AbortSignal): Promise<Verdict | null> {
+  wait(sessionId: string, toolName: string, input: unknown, timeoutMs: number, signal?: AbortSignal, agentId: string | null = null): Promise<Verdict | null> {
     const id = randomUUID();
+    const startedAt = Date.now();
     return new Promise((resolve) => {
       let done = false;
       const finish = (verdict: Verdict | null) => {
         if (done) return;
         done = true;
+        // A click resolves the prompt; so does the hook dying early (the terminal answered).
+        const hookGone = verdict === null && signal?.aborted === true && Date.now() - startedAt < timeoutMs - GAVE_UP_MARGIN_MS;
+        if (verdict || hookGone) this.onResolved(sessionId, agentId, new Date().toISOString());
         clearTimeout(timer);
         signal?.removeEventListener("abort", onAbort);
         this.pending.delete(id);
@@ -72,6 +91,7 @@ export class ApprovalStore {
 
       this.pending.set(id, {
         sessionId,
+        agentId,
         settle: finish,
         request: {
           id,

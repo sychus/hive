@@ -97,3 +97,44 @@ describe("ApprovalStore with questions", () => {
     await expect(waiting).resolves.toEqual({ decision: "allow" });
   });
 });
+
+describe("ApprovalStore tells Hive when a prompt is resolved", () => {
+  const AGENT = "a3ede806254d8fc16";
+
+  it("a click resolves it, for that session and agent", async () => {
+    const resolved: unknown[] = [];
+    const store = new ApprovalStore(() => {}, (sid, agent) => resolved.push([sid, agent]));
+    const waiting = store.wait(SID, "Bash", { command: "ls" }, 5000, undefined, AGENT);
+    store.decide(SID, store.forSession(SID)[0]!.id, "allow");
+    await waiting;
+    expect(resolved).toEqual([[SID, AGENT]]);
+  });
+
+  it("the hook dying early (answered in the terminal) resolves it", async () => {
+    const resolved: unknown[] = [];
+    const store = new ApprovalStore(() => {}, (sid) => resolved.push(sid));
+    const ctrl = new AbortController();
+    const waiting = store.wait(SID, "Bash", {}, 600_000, ctrl.signal);
+    ctrl.abort();
+    await waiting;
+    expect(resolved).toEqual([SID]);
+  });
+
+  it("a timeout does NOT resolve it: the prompt is still open in the terminal", async () => {
+    const resolved: unknown[] = [];
+    const store = new ApprovalStore(() => {}, (sid) => resolved.push(sid));
+    await store.wait(SID, "Bash", {}, 10);
+    expect(resolved).toEqual([]);
+  });
+
+  it("the hook giving up near the limit does NOT resolve it either", async () => {
+    const resolved: unknown[] = [];
+    const store = new ApprovalStore(() => {}, (sid) => resolved.push(sid));
+    const ctrl = new AbortController();
+    // timeout 40 ms → the last 30 s margin covers the whole wait: any abort is "gave up".
+    const waiting = store.wait(SID, "Bash", {}, 40, ctrl.signal);
+    setTimeout(() => ctrl.abort(), 5);
+    await waiting;
+    expect(resolved).toEqual([]);
+  });
+});
