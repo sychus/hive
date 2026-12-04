@@ -8,6 +8,7 @@ import {
   type HookEvent,
   type SessionView,
   type Snapshot,
+  type TerminalTab,
   type ThreadMessage,
   type TokenUsage,
 } from "@hive/contracts";
@@ -94,6 +95,59 @@ function base(now: number, s: Partial<SessionView> & Pick<SessionView, "name" | 
     messageBlocked: null,
     ...s,
   };
+}
+
+/**
+ * Clicks in the demo change the sessions the way the real flow would: a decided request leaves
+ * the session, which goes back to work and later finishes its turn; a reviewed turn goes idle.
+ */
+type Decision = { decision: "allow" | "deny"; answers?: Record<string, string>; at: number };
+const decisions = new Map<string, Decision>();
+const reviewed = new Map<string, number>();
+let onChange: () => void = () => {};
+
+function applyClicks(now: number, s: SessionView): SessionView {
+  const d = s.approvals[0] ? decisions.get(s.approvals[0].id) : undefined;
+  let out = s;
+  if (d) {
+    const elapsed = now - d.at;
+    const base = { ...s, approvals: [], attention: null, messageBlocked: null, lastActivityAt: new Date(d.at).toISOString() };
+    const workFor = d.decision === "deny" ? 4000 : 9000;
+    const finishedAt = new Date(d.at + workFor).toISOString();
+    if (s.name === "reviewer") {
+      const text =
+        d.decision === "allow"
+          ? "Merged #482 into main with a squash commit. CI on main is green."
+          : "Understood, I won't merge. My note on `useFilters.ts` is posted; #482 is ready when you are.";
+      out =
+        elapsed < workFor
+          ? { ...base, activity: ACTIVITY.WORKING, rawStatus: "busy", thread: [...s.thread, tools(base.lastActivityAt, [["Bash", 1]], true)] }
+          : {
+              ...base,
+              lastActivityAt: finishedAt,
+              activity: ACTIVITY.FINISHED,
+              attention: { kind: ATTENTION_KIND.FINISHED, message: "Finished its turn", at: finishedAt },
+              thread: [...s.thread, tools(base.lastActivityAt, [["Bash", 1]]), msg(THREAD_ROLE.ASSISTANT, finishedAt, text)],
+            };
+    } else {
+      const picks = Object.values(d.answers ?? {}).map((p) => String(p).replace(/,(?=\S)/g, ", "));
+      const text =
+        d.decision === "allow" && picks.length
+          ? `Got it: ${picks.join("; ")}. Writing the guide now.`
+          : "Okay, I'll draft it my way and you can review it.";
+      out = {
+        ...base,
+        activity: ACTIVITY.WORKING,
+        rawStatus: "busy",
+        lastActivityAt: new Date(now).toISOString(),
+        thread: [...s.thread, msg(THREAD_ROLE.ASSISTANT, base.lastActivityAt, text), tools(base.lastActivityAt, [["Read", 4], ["Write", 2]], true)],
+      };
+    }
+  }
+  if (reviewed.has(out.sessionId) && out.activity === ACTIVITY.FINISHED) {
+    out = { ...out, activity: ACTIVITY.IDLE, attention: null };
+  }
+  return out;
 }
 
 export function demoSnapshot(now: number, tick: number): Snapshot {
@@ -287,6 +341,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     }),
   ];
 
+  for (let i = 0; i < sessions.length; i++) sessions[i] = applyClicks(now, sessions[i]!);
   const names = Object.fromEntries(sessions.map((s) => [s.name, s.sessionId]));
   const event = (min: number, ev: string, name: string, detail: string): HookEvent => ({
     at: ago(now, min),
@@ -326,6 +381,19 @@ export class DemoSource {
   private last = demoSnapshot(Date.now(), 0);
   private timer: NodeJS.Timeout | null = null;
 
+  /** With HIVE_DEMO_TERMINAL=1, the demo shows a real terminal on its own tmux socket. */
+  constructor(private readonly tabs: (() => Promise<TerminalTab[]>) | null = null) {}
+
+  private async rebuild(): Promise<void> {
+    const snap = demoSnapshot(Date.now(), this.tick);
+    if (this.tabs) {
+      snap.integrations = { ...snap.integrations, terminal: true, terminalPersistent: true };
+      snap.terminalTabs = await this.tabs();
+    }
+    this.last = snap;
+    for (const l of this.listeners) l(this.last);
+  }
+
   current(): Snapshot {
     return this.last;
   }
@@ -341,10 +409,11 @@ export class DemoSource {
   }
 
   start(): void {
+    onChange = () => void this.rebuild();
+    void this.rebuild();
     this.timer = setInterval(() => {
       this.tick += 1;
-      this.last = demoSnapshot(Date.now(), this.tick);
-      for (const l of this.listeners) l(this.last);
+      void this.rebuild();
     }, 2000);
   }
 
@@ -364,7 +433,10 @@ export const demoActions: Actions = {
   async waitForApproval() {
     return null;
   },
-  async decideApproval(): Promise<ActionResult> {
+  async decideApproval(_sessionId: string, approvalId: string, decision: unknown, answers?: unknown): Promise<ActionResult> {
+    if (decision !== "allow" && decision !== "deny") return { ok: false, status: 400, code: REASON.BAD_DECISION };
+    decisions.set(approvalId, { decision, answers: answers as Record<string, string> | undefined, at: Date.now() });
+    onChange();
     return { ok: true };
   },
   async setNotify(): Promise<ActionResult> {
@@ -373,7 +445,9 @@ export const demoActions: Actions = {
   async deleteSession(): Promise<ActionResult> {
     return { ok: true, deleted: { action: "SIGTERM", tab: "closed" } };
   },
-  async markReviewed(): Promise<ActionResult> {
+  async markReviewed(sessionId: string): Promise<ActionResult> {
+    reviewed.set(sessionId, Date.now());
+    onChange();
     return { ok: true };
   },
 };

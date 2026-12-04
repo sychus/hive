@@ -69,6 +69,8 @@ pnpm demo         # open http://127.0.0.1:5174
 | A session working with two agents in parallel | A finished turn, ready to review |
 |---|---|
 | ![Session working with two subagents](docs/screenshots/agents-working.jpg) | ![Session that finished its turn](docs/screenshots/finished-turn.jpg) |
+| **A question from Claude, answered from the panel** | **The embedded terminal, with tabs that keep running** |
+| ![Question card with single and multiple choice options](docs/screenshots/question.jpg) | ![Embedded terminal with two tabs, the test suite green](docs/screenshots/terminal.jpg) |
 
 ## How it works
 
