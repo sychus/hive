@@ -40,6 +40,9 @@ pnpm demo         # open http://127.0.0.1:5174
 - **Delete a session.** A trash button on each session, GitHub style: type the session's name
   to confirm. It stops the Claude Code process and closes its iTerm2 tab; the conversation
   stays on disk, resumable with `claude --resume <id>`.
+- **Answer questions from the panel.** When Claude asks you something (`AskUserQuestion`), the
+  card shows each question with its options, single or multiple choice. The terminal shows the
+  same question; whichever is answered first wins.
 - **Message a session.** Type into a session's terminal from the panel, with guards that
   refuse whenever the text could answer a dialog or run in a shell.
 - **Embedded terminal.** A real login shell on this Mac in the Terminal tab, next to the live
@@ -232,7 +235,8 @@ billed that amount. Measured against Claude Code's own figure it lands within a 
 - [x] Read-only view of sessions, agents, usage and plan limits
 - [x] Send a message to a session, mark a finished turn as reviewed
 - [x] Approve or deny permission prompts from the panel
-- [ ] Answer `AskUserQuestion` questions and approve plans from the panel
+- [x] Answer `AskUserQuestion` questions from the panel
+- [ ] Approve or send back plans from the panel
 - [x] Desktop notifications, per session
 - [ ] Linux support (tmux, notify-send)
 - [ ] Restart or resume a session in its terminal (iTerm2, tmux or Hive's own)
