@@ -38,7 +38,7 @@ export function App() {
 
       {!snapshot ? (
         <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
-          {connection === "down" ? "Can't reach the local server. Is `pnpm dev` running?" : "Connecting to the local server…"}
+          {connection === "down" ? "Can't reach the local server. Is `pnpm start` running?" : "Connecting to the local server…"}
         </div>
       ) : (
         <>

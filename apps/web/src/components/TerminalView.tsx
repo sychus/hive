@@ -29,7 +29,7 @@ export function TerminalView({ events, hooks, terminal, visible }: TerminalViewP
           <div>
             <div className="text-[15px] font-semibold">The terminal is off in demo mode</div>
             <p className="mt-1 text-[13px] text-zinc-400">
-              It's a real shell on this machine. Run <code className="font-mono text-violet-300">pnpm dev</code> to use it.
+              It's a real shell on this machine. Run <code className="font-mono text-violet-300">pnpm start</code> to use it.
             </p>
           </div>
         </section>

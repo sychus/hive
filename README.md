@@ -102,10 +102,13 @@ cd hive
 pnpm install
 pnpm install-integrations              # shows what it would change; nothing is written
 node scripts/install.mjs --apply       # installs hooks + status line line, with backups
-pnpm dev                               # open http://127.0.0.1:5173
+pnpm start                             # open http://127.0.0.1:5173
 ```
 
 Sessions started before the install pick up the hooks after their next prompt, or after a restart.
+
+Use `pnpm start` for everyday use. `pnpm dev` reloads the server whenever a file in the repo
+changes (a `git pull`, a branch switch), which is meant for working on Hive itself.
 
 To send messages, macOS asks once for permission to let your terminal control iTerm2
 (System Settings → Privacy & Security → Automation).
@@ -129,7 +132,7 @@ notifications are often dropped silently when they come from a terminal, which i
 ## Development
 
 ```bash
-pnpm dev          # API on 127.0.0.1:4777, UI on 127.0.0.1:5173
+pnpm dev          # like pnpm start, but the server reloads on every change (API 4777, UI 5173)
 pnpm demo         # demo data, API on 4778, UI on 5174
 pnpm test         # server tests (synthetic fixtures only)
 pnpm typecheck

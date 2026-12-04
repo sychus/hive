@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "start": "vite",
     "typecheck": "tsc -p tsconfig.json",
     "demo": "vite --bypass-lock"
   },

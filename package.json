@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --parallel --filter @hive/server --filter @hive/web dev",
+    "start": "pnpm --parallel --filter @hive/server --filter @hive/web start",
     "dev:server": "pnpm --filter @hive/server dev",
     "dev:web": "pnpm --filter @hive/web dev",
     "test": "pnpm --filter @hive/server test",
