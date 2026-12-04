@@ -48,6 +48,7 @@ export function App() {
                 events={snapshot.events}
                 hooks={snapshot.integrations.hooks}
                 terminal={snapshot.integrations.terminal}
+                persistent={snapshot.integrations.terminalPersistent}
                 visible={view === VIEW.TERMINAL}
               />
             </div>

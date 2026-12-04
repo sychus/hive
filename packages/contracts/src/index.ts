@@ -204,6 +204,8 @@ export interface Integrations {
   statusline: boolean;
   /** The embedded terminal is served (never in demo mode). */
   terminal: boolean;
+  /** Its shells run in Hive's own tmux: they survive a closed page and a server restart. */
+  terminalPersistent: boolean;
 }
 
 export interface HookEvent {

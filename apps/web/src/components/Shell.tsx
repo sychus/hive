@@ -39,16 +39,41 @@ const THEME = {
   brightWhite: "#fafafa",
 };
 
+/** Reconnect attempts after the server went away (a restart takes a second or two). */
+const RECONNECT_MS = 1000;
+const RECONNECT_FOR_MS = 60_000;
+
 /**
- * A real login shell on this machine, over a WebSocket to the local server. The shell lives
- * as long as this component: unmounting (or "New shell") hangs it up.
+ * OSC 52 ("set clipboard"), as tmux sends it when you select text with the mouse: `c;<base64>`.
+ * Only writes are honored; a query ("?") would let a program read your clipboard, so it is ignored.
  */
-export function Shell({ visible }: { visible: boolean }) {
+export function clipboardText(data: string): string | null {
+  const i = data.indexOf(";");
+  if (i < 0) return null;
+  const payload = data.slice(i + 1);
+  if (!payload || payload === "?") return null;
+  try {
+    const bytes = Uint8Array.from(atob(payload), (ch) => ch.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The terminal, over a WebSocket to the local server.
+ * - persistent (tmux): the shell lives in Hive's tmux session. Leaving the page or a server
+ *   restart only detaches; the view reconnects by itself and tmux redraws everything.
+ * - not persistent: a login shell that lives as long as this component.
+ */
+export function Shell({ visible, persistent }: { visible: boolean; persistent: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const [state, setState] = useState<State>(STATE.CONNECTING);
   const [closed, setClosed] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
+  // Each value is one fresh mount; `fresh` asks the server to end what ran there first.
+  const [generation, setGeneration] = useState({ n: 0, fresh: false });
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     const el = host.current;
@@ -65,6 +90,8 @@ export function Shell({ visible }: { visible: boolean }) {
       cursorBlink: true,
       scrollback: 5000,
       allowProposedApi: false,
+      // tmux owns the mouse; Option+drag still makes a plain browser selection (copy with Cmd+C).
+      macOptionClickForcesSelection: true,
     });
     const fit = new FitAddon();
     terminal.loadAddon(fit);
@@ -72,24 +99,53 @@ export function Shell({ visible }: { visible: boolean }) {
     fit.fit();
     term.current = terminal;
 
-    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-    const socket = new WebSocket(`${scheme}://${window.location.host}/api/terminal?cols=${terminal.cols}&rows=${terminal.rows}`);
+    const osc52 = terminal.parser.registerOscHandler(52, (data) => {
+      const text = clipboardText(data);
+      if (text) void navigator.clipboard?.writeText(text).catch(() => {});
+      return true;
+    });
+
+    let socket: WebSocket | null = null;
+    let disposed = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let downSince: number | null = null;
     const send = (msg: object) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
     };
 
-    socket.onopen = () => {
-      setState(STATE.OPEN);
-      send({ type: "resize", cols: terminal.cols, rows: terminal.rows });
-      terminal.focus();
+    const connect = (fresh: boolean) => {
+      const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(
+        `${scheme}://${window.location.host}/api/terminal?cols=${terminal.cols}&rows=${terminal.rows}${fresh ? "&fresh=1" : ""}`,
+      );
+      socket = ws;
+      ws.onopen = () => {
+        downSince = null;
+        setState(STATE.OPEN);
+        setClosed(null);
+        // tmux redraws the whole screen on attach: start from a clean slate, never a stale copy.
+        if (persistent) terminal.reset();
+        send({ type: "resize", cols: terminal.cols, rows: terminal.rows });
+        terminal.focus();
+      };
+      ws.onmessage = (e) => {
+        if (typeof e.data === "string") terminal.write(e.data);
+      };
+      ws.onclose = (e) => {
+        if (disposed) return;
+        // The server went away (restart, crash): with tmux the shell is still there, so reattach.
+        const serverGone = e.code === 1006 || e.code === 1001 || e.code === 1012;
+        downSince ??= Date.now();
+        if (persistent && serverGone && Date.now() - downSince < RECONNECT_FOR_MS) {
+          setState(STATE.CONNECTING);
+          retryTimer = setTimeout(() => connect(false), RECONNECT_MS);
+          return;
+        }
+        setState(STATE.CLOSED);
+        setClosed(closedText(e.code, e.reason));
+      };
     };
-    socket.onmessage = (e) => {
-      if (typeof e.data === "string") terminal.write(e.data);
-    };
-    socket.onclose = (e) => {
-      setState(STATE.CLOSED);
-      setClosed(closedText(e.code, e.reason));
-    };
+    connect(generation.fresh);
 
     const input = terminal.onData((data) => send({ type: "input", data }));
     const resize = terminal.onResize(({ cols, rows }) => send({ type: "resize", cols, rows }));
@@ -100,15 +156,33 @@ export function Shell({ visible }: { visible: boolean }) {
     observer.observe(el);
 
     return () => {
+      disposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
       observer.disconnect();
       input.dispose();
       resize.dispose();
-      socket.onclose = null;
-      socket.close();
+      osc52.dispose();
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
       terminal.dispose();
       term.current = null;
     };
-  }, [generation]);
+  }, [generation, persistent]);
+
+  // "Restart shell" ends everything running in the tmux session: ask for a second click.
+  useEffect(() => {
+    if (!confirming) return;
+    const t = setTimeout(() => setConfirming(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirming]);
+
+  const restart = () => {
+    if (persistent && !confirming) return setConfirming(true);
+    setConfirming(false);
+    setGeneration((g) => ({ n: g.n + 1, fresh: persistent }));
+  };
 
   useEffect(() => {
     if (visible && state === STATE.OPEN) term.current?.focus();
@@ -128,17 +202,27 @@ export function Shell({ visible }: { visible: boolean }) {
         <span className="text-[12px] text-zinc-500">
           {state === STATE.OPEN ? "connected" : state === STATE.CONNECTING ? "connecting…" : "closed"}
         </span>
+        {persistent ? (
+          <span className="hidden text-[12px] text-zinc-500 md:inline" title="It runs in Hive's own tmux: tmux -L hive attach">
+            · keeps running when you leave
+          </span>
+        ) : null}
         <button
           type="button"
-          onClick={() => setGeneration((g) => g + 1)}
-          className="ml-auto inline-flex min-h-8 items-center rounded-lg border border-white/10 px-3 text-[12px] font-medium text-zinc-300 hover:bg-white/5 hover:text-zinc-100"
+          onClick={restart}
+          className={cn(
+            "ml-auto inline-flex min-h-8 items-center rounded-lg border px-3 text-[12px] font-medium",
+            confirming
+              ? "border-red-400/50 text-red-200 hover:bg-red-400/10"
+              : "border-white/10 text-zinc-300 hover:bg-white/5 hover:text-zinc-100",
+          )}
         >
-          New shell
+          {confirming ? "Click again: ends what runs in it" : persistent ? "Restart shell" : "New shell"}
         </button>
       </div>
       {closed ? (
         <div role="status" className="border-b border-line bg-white/3 px-4 py-2 text-[12px] text-zinc-400">
-          {closed} Use “New shell” to start another.
+          {closed} Use “{persistent ? "Restart shell" : "New shell"}” to start another.
         </div>
       ) : null}
       <div ref={host} className="min-h-0 min-w-0 flex-1 overflow-hidden px-3 py-2" />

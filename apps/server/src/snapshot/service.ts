@@ -49,6 +49,12 @@ export class SnapshotService {
   private lastJson = "";
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  private terminalPersistent = false;
+
+  /** Set once at startup, when main.ts knows which terminal backend it got. */
+  setTerminalPersistent(value: boolean): void {
+    this.terminalPersistent = value;
+  }
 
   constructor(
     private readonly acks: AckStore,
@@ -112,7 +118,7 @@ export class SnapshotService {
       generatedAt: new Date().toISOString(),
       sessions: views.sort((a, b) => Number(b.online) - Number(a.online) || b.startedAt.localeCompare(a.startedAt)),
       limits: mergeLimits(statusline),
-      integrations: { ...integrations, terminal: true },
+      integrations: { ...integrations, terminal: true, terminalPersistent: this.terminalPersistent },
       events,
     };
   }

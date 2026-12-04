@@ -25,6 +25,13 @@ export const config = {
    */
   approvalWaitMs: Number(process.env.HIVE_APPROVAL_WAIT_MS ?? 590_000),
   eventsLimit: 60,
+  terminal: {
+    /** "tmux" (default when tmux 3.2+ is installed): shells survive restarts. "shell": a plain login shell. */
+    backend: process.env.HIVE_TERMINAL_BACKEND === "shell" ? "shell" : "tmux",
+    /** Hive's own tmux socket (tmux -L <socket>), never your default one. */
+    tmuxSocket: process.env.HIVE_TMUX_SOCKET ?? "hive",
+    tmuxConf: join(repoRoot, "scripts", "tmux", "hive.conf"),
+  },
   paths: {
     claudeDir,
     sessionsDir: join(claudeDir, "sessions"),

@@ -14,7 +14,8 @@ export interface TerminalDeps {
 }
 
 /**
- * GET /api/terminal: a WebSocket bridged to a fresh login shell. Not registered at all in
+ * GET /api/terminal: a WebSocket bridged to the terminal (Hive's tmux session, or a login
+ * shell). `?fresh=1` ends what runs there first ("Restart shell"). Not registered at all in
  * demo mode. The guard runs before the upgrade, so a refused request never gets a socket.
  */
 export function mountTerminal(app: Hono, upgradeWebSocket: UpgradeWebSocket, deps: TerminalDeps): void {
@@ -30,11 +31,12 @@ export function mountTerminal(app: Hono, upgradeWebSocket: UpgradeWebSocket, dep
     },
     upgradeWebSocket((c) => {
       const size = initialSize(c.req.query("cols"), c.req.query("rows"));
+      const fresh = c.req.query("fresh") === "1";
       let pty: PtyLike | null = null;
       return {
         onOpen(_event, ws) {
           try {
-            pty = deps.manager.open(size.cols, size.rows);
+            pty = deps.manager.open(size.cols, size.rows, { fresh });
           } catch {
             deps.audit("terminal_open", null, "spawn_failed");
             ws.close(TERMINAL_CLOSE.SPAWN_FAILED, "spawn_failed");
@@ -46,7 +48,7 @@ export function mountTerminal(app: Hono, upgradeWebSocket: UpgradeWebSocket, dep
             return;
           }
           const shell = pty;
-          deps.audit("terminal_open", shell.pid, "opened");
+          deps.audit("terminal_open", shell.pid, fresh ? "restarted" : "opened");
           shell.onData((data) => {
             if (ws.readyState === 1) ws.send(data);
           });

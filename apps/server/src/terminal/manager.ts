@@ -8,12 +8,19 @@ export interface PtyLike {
   kill(signal?: string): void;
 }
 
-export type SpawnPty = (cols: number, rows: number) => PtyLike;
+export interface SpawnOptions {
+  /** End what runs in the shell and start over ("Restart shell"). Only meaningful with tmux. */
+  fresh?: boolean;
+}
+
+export type SpawnPty = (cols: number, rows: number, opts?: SpawnOptions) => PtyLike;
 
 /**
- * Owns every shell the panel opened. A shell lives exactly as long as its WebSocket: closing
- * the tab or the connection hangs it up, and stopping the server hangs up all of them, so
- * Hive never leaves orphan shells behind.
+ * Owns every terminal connection the panel opened. Each lives exactly as long as its
+ * WebSocket: closing the tab or the connection hangs it up, and stopping the server hangs up
+ * all of them. With the tmux backend a hang-up only detaches a tmux client: the shell and
+ * what runs in it stay in Hive's tmux session for the next attach. With the plain shell
+ * backend the hang-up ends the shell, so no orphan is ever left behind.
  */
 export class TerminalManager {
   private readonly live = new Set<PtyLike>();
@@ -28,9 +35,9 @@ export class TerminalManager {
   }
 
   /** null when the limit is reached. */
-  open(cols: number, rows: number): PtyLike | null {
+  open(cols: number, rows: number, opts: SpawnOptions = {}): PtyLike | null {
     if (this.live.size >= this.max) return null;
-    const pty = this.spawn(cols, rows);
+    const pty = this.spawn(cols, rows, opts);
     this.live.add(pty);
     pty.onExit(() => this.live.delete(pty));
     return pty;
@@ -102,6 +109,8 @@ export function shellEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   for (const [key, value] of Object.entries(env)) {
     if (value === undefined) continue;
     if (/^(npm_|pnpm_)/i.test(key) || key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) continue;
+    // A Hive server started inside tmux must not make its own tmux think it is nested.
+    if (key === "TMUX" || key === "TMUX_PANE") continue;
     out[key] = value;
   }
   if (out.PATH) out.PATH = out.PATH.split(":").filter((p) => !p.includes("/node_modules/.bin")).join(":");

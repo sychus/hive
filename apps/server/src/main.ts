@@ -12,7 +12,7 @@ import { createApp } from "./http/app.ts";
 import { DemoSource, demoActions } from "./demo/demo.ts";
 import { SnapshotService } from "./snapshot/service.ts";
 import { TerminalManager } from "./terminal/manager.ts";
-import { nodePtySpawn } from "./terminal/pty.ts";
+import { nodePtySpawn, resolveBackend } from "./terminal/pty.ts";
 import { mountTerminal } from "./terminal/route.ts";
 
 /** HIVE_DEMO=1 serves invented sessions and never touches a terminal (see demo/demo.ts). */
@@ -47,7 +47,10 @@ const origins = allowedOrigins(config.webPort, config.port);
 const app = createApp(service, config.port, actions, origins, hookToken);
 
 // The embedded terminal is a real shell, so the demo never gets one.
-const terminals = demo ? null : new TerminalManager(nodePtySpawn());
+const backend = demo ? null : resolveBackend();
+const terminals = backend ? new TerminalManager(nodePtySpawn(backend)) : null;
+if ("setTerminalPersistent" in service) service.setTerminalPersistent(backend === "tmux");
+if (backend) console.log(`[hive] terminal: ${backend === "tmux" ? `tmux (socket "${config.terminal.tmuxSocket}")` : "login shell (no tmux 3.2+ found)"}`);
 const ws = createNodeWebSocket({ app });
 if (terminals) {
   mountTerminal(app, ws.upgradeWebSocket, {

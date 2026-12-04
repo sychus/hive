@@ -15,15 +15,17 @@ interface TerminalViewProps {
   hooks: boolean;
   /** False in demo mode: the server never serves a shell there. */
   terminal: boolean;
+  /** The shell runs in Hive's tmux and survives a closed page or a server restart. */
+  persistent: boolean;
   visible: boolean;
 }
 
 /** The embedded shell, with the live hook feed beside it. */
-export function TerminalView({ events, hooks, terminal, visible }: TerminalViewProps) {
+export function TerminalView({ events, hooks, terminal, persistent, visible }: TerminalViewProps) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-6 py-5">
       {terminal ? (
-        <Shell visible={visible} />
+        <Shell visible={visible} persistent={persistent} />
       ) : (
         <section className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-white/15 bg-panel/50 p-5 text-center">
           <div>

@@ -50,8 +50,12 @@ pnpm demo         # open http://127.0.0.1:5174
   same question; whichever is answered first wins.
 - **Message a session.** Type into a session's terminal from the panel, with guards that
   refuse whenever the text could answer a dialog or run in a shell.
-- **Embedded terminal.** A real login shell on this Mac in the Terminal tab, next to the live
-  hook feed. It keeps running while you look at sessions; closing the page hangs it up.
+- **Embedded terminal that keeps running.** A real shell on this Mac in the Terminal tab, next
+  to the live hook feed. It runs in Hive's own tmux, so closing the page or restarting Hive
+  doesn't end it: the view reconnects by itself and everything is where you left it. Select
+  text with the mouse to copy it (Option+drag for a plain selection). Reach the same shell from
+  any terminal with `tmux -L hive attach`. "Restart shell" ends what runs in it, after a second
+  click. Without tmux 3.2+, it falls back to a plain login shell that ends with the page.
 - **Live.** Updates stream in; the page recovers on its own if the server restarts.
 
 | A session working with two agents in parallel | A finished turn, ready to review |
@@ -101,6 +105,10 @@ flowchart LR
 - Claude Code. Plan limits appear only for claude.ai Pro, Max and Ultra plans.
 - [terminal-notifier](https://github.com/julienXX/terminal-notifier) (optional), for desktop
   notifications. See [Desktop notifications](#desktop-notifications).
+- [tmux](https://github.com/tmux/tmux) 3.2+ (optional, recommended: `brew install tmux`), so
+  the embedded terminal survives a closed page and a Hive restart. Hive runs it on its own
+  socket with its own config (`scripts/tmux/hive.conf`); your `~/.tmux.conf` and your tmux
+  sessions are never touched. `HIVE_TERMINAL_BACKEND=shell` turns it off.
 
 ## Install
 
@@ -210,8 +218,11 @@ Hive can type into your terminals, so it is built to be reachable only by you, o
   checks the `Origin` itself: only Hive's own UI gets a shell, never another site you have open.
   Its `Host` must be literally `127.0.0.1:<port>` or `localhost:<port>`, separately from the
   rest of the server, so the terminal stays closed if Hive is ever put behind a tunnel or proxy
-  without authentication. At most 4 shells at once; each one is hung up (SIGHUP) when its page
-  closes, and all of them when the server stops. Opening and closing are in the audit log,
+  without authentication. At most 4 connections at once; each one is hung up (SIGHUP) when its
+  page closes, and all of them when the server stops. With tmux that only detaches: the shell
+  keeps running in Hive's tmux session (`tmux -L hive`), reachable only by your user through
+  tmux's own socket permissions. Clipboard writes from the shell (OSC 52) are accepted; requests
+  to READ your clipboard are ignored. Opening, restarting and closing are in the audit log,
   keystrokes never are. Demo mode has no terminal at all.
 - **Secrets.** Hive never reads `*.key` files or `~/.claude/api-key`.
 - **No outside requests.** Fonts are bundled; the UI talks only to the local server.
