@@ -1,5 +1,5 @@
-import { REASON, TAB_RESULT, type Decision, type DeleteOutcome, type ReasonCode, type TabResult } from "@hive/contracts";
-import type { ApprovalStore } from "../approvals/store.ts";
+import { REASON, TAB_RESULT, type DeleteOutcome, type ReasonCode, type TabResult } from "@hive/contracts";
+import type { ApprovalStore, Verdict } from "../approvals/store.ts";
 import { config } from "../config.ts";
 import type { DialogState } from "../events/attention.ts";
 import { run } from "../shared/exec.ts";
@@ -71,25 +71,27 @@ export class ActionService {
   }
 
   /** Called by the PermissionRequest hook; resolves when the human decides, or with null. */
-  async waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Decision | null> {
-    const decision = await this.deps.approvals.wait(sessionId, toolName, input, config.approvalWaitMs, signal);
+  async waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Verdict | null> {
+    const verdict = await this.deps.approvals.wait(sessionId, toolName, input, config.approvalWaitMs, signal);
     await audit(config.paths.auditFile, {
       action: "approval",
       sessionId,
       // A dropped hook connection means the terminal answered OR something cut the wait:
-      // Hive can't tell which, so it says only what it knows.
-      result: decision ?? (signal.aborted ? "abandoned" : "timed_out"),
+      // Hive can't tell which, so it says only what it knows. Answers are never logged.
+      result: verdict ? (verdict.answers ? "answered" : verdict.decision) : signal.aborted ? "abandoned" : "timed_out",
       detail: toolName,
     });
-    return decision;
+    return verdict;
   }
 
   /** Called by the UI. Only an exact, still-pending request id for that session can be decided. */
-  async decideApproval(sessionId: string, approvalId: string, decision: unknown): Promise<ActionResult> {
+  async decideApproval(sessionId: string, approvalId: string, decision: unknown, answers?: unknown): Promise<ActionResult> {
     if (decision !== "allow" && decision !== "deny") return { ok: false, status: 400, code: REASON.BAD_DECISION };
-    const result = this.deps.approvals.decide(sessionId, approvalId, decision);
+    const result = this.deps.approvals.decide(sessionId, approvalId, decision, answers);
+    if (result === "bad_answers") return { ok: false, status: 400, code: REASON.BAD_ANSWERS };
     if (result !== "ok") return { ok: false, status: 409, code: REASON.APPROVAL_GONE };
-    await audit(config.paths.auditFile, { action: "approval_click", sessionId, result: decision, detail: approvalId });
+    const answered = decision === "allow" && answers !== undefined;
+    await audit(config.paths.auditFile, { action: "approval_click", sessionId, result: answered ? "answered" : decision, detail: approvalId });
     return { ok: true };
   }
 

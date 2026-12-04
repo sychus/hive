@@ -31,6 +31,22 @@ describe("attention", () => {
     expect(deriveAttention([ev("PermissionRequest", { toolName: "Bash" })])?.message).toContain("Bash");
   });
 
+  it("a question or plan is input, not a permission, including the generic notice that follows", () => {
+    // The live sequence for AskUserQuestion (2.1.336): PreToolUse, PermissionRequest, then ~6 s later a generic notice.
+    const ask = [
+      ev("UserPromptSubmit"),
+      ev("PreToolUse", { toolName: "AskUserQuestion" }),
+      ev("PermissionRequest", { toolName: "AskUserQuestion" }),
+      ev("Notification", { notificationType: "permission_prompt", message: "Claude needs your permission" }),
+    ];
+    expect(deriveAttention(ask)).toMatchObject({ kind: "input", message: "Asked you a question" });
+    const plan = [ev("PermissionRequest", { toolName: "ExitPlanMode" }), ev("Notification", { notificationType: "permission_prompt" })];
+    expect(deriveAttention(plan)).toMatchObject({ kind: "input", message: "Waiting for you to approve the plan" });
+    // A real permission keeps its kind, and a notice after the human acted doesn't inherit an old question.
+    expect(deriveAttention([ev("PermissionRequest", { toolName: "Bash" }), ev("Notification", { notificationType: "permission_prompt" })])?.kind).toBe("permission");
+    expect(deriveAttention([ev("PermissionRequest", { toolName: "AskUserQuestion" }), ev("PostToolUse"), ev("Notification", { notificationType: "permission_prompt" })])?.kind).toBe("permission");
+  });
+
   it("clears once the human acts", () => {
     expect(deriveAttention([ev("Notification", { notificationType: "permission_prompt" }), ev("UserPromptSubmit")])).toBeNull();
   });

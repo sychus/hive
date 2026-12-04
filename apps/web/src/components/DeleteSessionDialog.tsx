@@ -25,7 +25,7 @@ export function DeleteSessionDialog({ session, onClose }: { session: SessionView
   const warnings = [
     session.activity === "working" ? "It is working right now; the current step is cut off." : null,
     runningAgents(session) > 0 ? `${runningAgents(session)} subagent(s) are running and stop with it.` : null,
-    session.approvals.length > 0 ? "It has a permission request waiting for you." : null,
+    session.approvals.length > 0 ? session.approvals.some((a) => a.questions) ? "It has a question waiting for your answer." : "It has a permission request waiting for you." : null,
     session.remote ? "Remote Control is on; that connection ends too." : null,
   ].filter((w): w is string => w !== null);
 

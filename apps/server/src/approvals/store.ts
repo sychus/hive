@@ -1,17 +1,26 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalRequest, Decision } from "@hive/contracts";
 import { isObject, str } from "../shared/json.ts";
+import { parseQuestions, validateAnswers } from "./questions.ts";
 
 const DETAIL_CAP = 8000;
+
+/** What the hook gets back: the click, plus the answers when it was a question card. */
+export interface Verdict {
+  decision: Decision;
+  answers?: Record<string, string>;
+}
 
 interface Pending {
   request: ApprovalRequest;
   sessionId: string;
-  settle: (decision: Decision | null) => void;
+  settle: (verdict: Verdict | null) => void;
 }
 
 /** The one line a human reads first: the command, the file, or the tool name. */
 export function headlineFor(toolName: string, input: unknown): string {
+  const questions = parseQuestions(toolName, input);
+  if (questions) return questions[0]!.question;
   if (isObject(input)) {
     const command = str(input.command);
     if (command) return command;
@@ -28,7 +37,7 @@ export function detailFor(input: unknown): string {
   return text.length > DETAIL_CAP ? `${text.slice(0, DETAIL_CAP)}\n… (truncated)` : text;
 }
 
-export type DecideResult = "ok" | "gone";
+export type DecideResult = "ok" | "gone" | "bad_answers";
 
 /**
  * Permission requests waiting for a click. In memory only: a restart drops them, and the
@@ -43,18 +52,18 @@ export class ApprovalStore {
    * Registers a request and resolves with the human's decision, or null when it times out
    * or the hook goes away (the terminal answered first). Never resolves to a decision by itself.
    */
-  wait(sessionId: string, toolName: string, input: unknown, timeoutMs: number, signal?: AbortSignal): Promise<Decision | null> {
+  wait(sessionId: string, toolName: string, input: unknown, timeoutMs: number, signal?: AbortSignal): Promise<Verdict | null> {
     const id = randomUUID();
     return new Promise((resolve) => {
       let done = false;
-      const finish = (decision: Decision | null) => {
+      const finish = (verdict: Verdict | null) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         signal?.removeEventListener("abort", onAbort);
         this.pending.delete(id);
         this.onChange();
-        resolve(decision);
+        resolve(verdict);
       };
       const onAbort = () => finish(null);
       const timer = setTimeout(() => finish(null), timeoutMs);
@@ -69,6 +78,7 @@ export class ApprovalStore {
           toolName,
           headline: headlineFor(toolName, input),
           detail: detailFor(input),
+          questions: parseQuestions(toolName, input),
           at: new Date().toISOString(),
         },
       });
@@ -76,11 +86,21 @@ export class ApprovalStore {
     });
   }
 
-  /** Applies a click. Only for that exact request id AND session: anything else is "gone". */
-  decide(sessionId: string, id: string, decision: Decision): DecideResult {
+  /**
+   * Applies a click. Only for that exact request id AND session: anything else is "gone".
+   * Allowing a question card needs a valid answer to every question; denying needs none.
+   */
+  decide(sessionId: string, id: string, decision: Decision, rawAnswers?: unknown): DecideResult {
     const p = this.pending.get(id);
     if (!p || p.sessionId !== sessionId) return "gone";
-    p.settle(decision);
+    const questions = p.request.questions;
+    if (questions && decision === "allow") {
+      const answers = validateAnswers(questions, rawAnswers);
+      if (!answers) return "bad_answers";
+      p.settle({ decision, answers });
+      return "ok";
+    }
+    p.settle({ decision });
     return "ok";
   }
 

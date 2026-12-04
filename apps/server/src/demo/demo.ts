@@ -120,6 +120,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
           toolName: "Bash",
           headline: "gh pr merge 482 --squash",
           detail: JSON.stringify({ command: "gh pr merge 482 --squash", description: "Merge PR #482 with a squash commit" }, null, 2),
+          questions: null,
           at: ago(now, 2),
         },
       ],
@@ -183,6 +184,36 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
       usage: usage(12),
       costUsd: 1.9,
       attention: { kind: ATTENTION_KIND.INPUT, message: "Asked you a question", at: ago(now, 5) },
+      approvals: [
+        {
+          id: "00000000-0000-4000-8000-0000000000b1",
+          toolName: "AskUserQuestion",
+          headline: "How should the migration guide be structured?",
+          detail: "{}",
+          questions: [
+            {
+              question: "How should the migration guide be structured?",
+              header: "Structure",
+              multiSelect: false,
+              options: [
+                { label: "One page per component", description: "Each component lists its own v1 → v2 token changes" },
+                { label: "Single mapping table", description: "One table mapping every v1 token to its v2 name" },
+              ],
+            },
+            {
+              question: "Which sections should it include?",
+              header: "Sections",
+              multiSelect: true,
+              options: [
+                { label: "Codemod", description: "How to run the automatic rename" },
+                { label: "Breaking changes", description: "Tokens removed without a replacement" },
+                { label: "FAQ", description: null },
+              ],
+            },
+          ],
+          at: ago(now, 5),
+        },
+      ],
       messageBlocked: REASON.QUESTION_OPEN,
       thread: [
         msg(THREAD_ROLE.USER, ago(now, 11), "Write the migration guide for the v2 color tokens"),

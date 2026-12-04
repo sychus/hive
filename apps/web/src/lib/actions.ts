@@ -1,4 +1,4 @@
-import { REASON, type ActionResponse } from "@hive/contracts";
+import { REASON, type ActionResponse, type QuestionAnswers } from "@hive/contracts";
 
 /**
  * Writes always go as JSON: the server requires it (plus our Origin) to block cross-site POSTs.
@@ -22,8 +22,8 @@ async function post(path: string, body: unknown): Promise<ActionResponse> {
 export const sendMessage = (sessionId: string, text: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, { text });
 
-export const decideApproval = (sessionId: string, approvalId: string, decision: "allow" | "deny") =>
-  post(`/api/sessions/${encodeURIComponent(sessionId)}/approvals/${encodeURIComponent(approvalId)}`, { decision });
+export const decideApproval = (sessionId: string, approvalId: string, decision: "allow" | "deny", answers?: QuestionAnswers) =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/approvals/${encodeURIComponent(approvalId)}`, answers ? { decision, answers } : { decision });
 
 export const deleteSession = (sessionId: string, confirmName: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/delete`, { confirmName });

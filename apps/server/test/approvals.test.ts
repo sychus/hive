@@ -18,7 +18,7 @@ describe("ApprovalStore", () => {
     const waiting = store.wait(SID, "Bash", { command: "ls" }, 5000);
     const [req] = store.forSession(SID);
     expect(store.decide(SID, req!.id, "allow")).toBe("ok");
-    await expect(waiting).resolves.toBe("allow");
+    await expect(waiting).resolves.toEqual({ decision: "allow" });
     expect(store.count()).toBe(0);
   });
 
@@ -54,8 +54,10 @@ function appWithStore(store: ApprovalStore) {
     sendMessage: async () => ({ ok: true }),
     markReviewed: async () => ({ ok: true }),
     waitForApproval: (sid, tool, input, signal) => store.wait(sid, tool, input, 2000, signal),
-    decideApproval: async (sid, id, decision) =>
-      store.decide(sid, id, decision as Decision) === "ok" ? { ok: true } : { ok: false, status: 409, code: "approval_gone" },
+    decideApproval: async (sid, id, decision, answers) => {
+      const r = store.decide(sid, id, decision as Decision, answers);
+      return r === "ok" ? { ok: true } : r === "bad_answers" ? { ok: false, status: 400, code: "bad_answers" } : { ok: false, status: 409, code: "approval_gone" };
+    },
     deleteSession: async () => ({ ok: true }),
     setNotify: async () => ({ ok: true }),
   };
@@ -98,10 +100,36 @@ describe("approve from the UI, end to end through HTTP", () => {
     expect(await (await hook).json()).toEqual({ decision: "deny" });
     expect((await app.request(req(`/api/sessions/${SID}/approvals/${pending!.id}`, ui, { decision: "allow" }))).status).toBe(409);
   });
+
+  it("a question card's answers reach the hook's long request, validated", async () => {
+    const store = new ApprovalStore();
+    const app = appWithStore(store);
+    const tool_input = { questions: [{ question: "Which color?", multiSelect: false, options: [{ label: "Red" }, { label: "Blue" }] }] };
+    const hook = app.request(
+      req("/api/hook/permission", { "content-type": "application/json", "x-hive-token": TOKEN }, { session_id: SID, tool_name: "AskUserQuestion", tool_input }),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    const [pending] = store.forSession(SID);
+    expect(pending?.questions?.[0]?.question).toBe("Which color?");
+
+    const ui = { "content-type": "application/json", origin: "http://127.0.0.1:5173" };
+    const url = `/api/sessions/${SID}/approvals/${pending!.id}`;
+    expect((await app.request(req(url, ui, { decision: "allow", answers: { "Which color?": "Green" } }))).status).toBe(400);
+    expect((await app.request(req(url, ui, { decision: "allow", answers: { "Which color?": "Blue" } }))).status).toBe(200);
+    expect(await (await hook).json()).toEqual({ decision: "allow", answers: { "Which color?": "Blue" } });
+  });
 });
 
 /** Runs the real scripts/permission-hook.mjs against a fake Hive server. */
-async function runHook(respond: ((res: import("node:http").ServerResponse) => void) | "down" | "no-auth", killAfterMs?: number) {
+const BASH = { hook_event_name: "PermissionRequest", session_id: SID, tool_name: "Bash", tool_input: { command: "ls" } };
+const ASK = {
+  hook_event_name: "PermissionRequest",
+  session_id: SID,
+  tool_name: "AskUserQuestion",
+  tool_input: { questions: [{ question: "Which color?", header: "Color", multiSelect: false, options: [{ label: "Red" }, { label: "Blue" }] }] },
+};
+
+async function runHook(respond: ((res: import("node:http").ServerResponse) => void) | "down" | "no-auth", killAfterMs?: number, input: object = BASH) {
   const dir = await mkdtemp(join(tmpdir(), "hive-hook-"));
   let server: Server | null = null;
   let port = 1; // nothing listens on port 1
@@ -112,10 +140,10 @@ async function runHook(respond: ((res: import("node:http").ServerResponse) => vo
   }
   if (respond !== "no-auth") await writeFile(join(dir, "hook-auth.json"), JSON.stringify({ port, token: TOKEN }));
   const script = resolve(import.meta.dirname, "../../../scripts/permission-hook.mjs");
-  const child = spawn(process.execPath, [script], { env: { ...process.env, HIVE_DATA_DIR: dir } });
+  const child = spawn(process.execPath, [script], { env: { ...process.env, HIVE_DATA_DIR: dir, HIVE_HOOK_RECONNECT_MS: "300" } });
   let out = "";
   child.stdout.on("data", (d) => (out += d));
-  child.stdin.end(JSON.stringify({ hook_event_name: "PermissionRequest", session_id: SID, tool_name: "Bash", tool_input: { command: "ls" } }));
+  child.stdin.end(JSON.stringify(input));
   if (killAfterMs) setTimeout(() => child.kill("SIGTERM"), killAfterMs);
   const code = await new Promise<number | null>((r) => child.on("exit", r));
   server?.closeAllConnections();
@@ -157,6 +185,36 @@ describe("scripts/permission-hook.mjs", () => {
       expect(code).toBe(0);
       expect(out).toBe("");
     }
+  });
+
+  it("answers a question: allow + the original input + the answers map (the shape measured live)", async () => {
+    const { out } = await runHook(json({ decision: "allow", answers: { "Which color?": "Blue" } }), undefined, ASK);
+    expect(JSON.parse(out)).toEqual({
+      hookSpecificOutput: {
+        hookEventName: "PermissionRequest",
+        decision: { behavior: "allow", updatedInput: { ...ASK.tool_input, answers: { "Which color?": "Blue" } } },
+      },
+    });
+  });
+
+  it("never lets a question through without answers: the terminal stays in charge", async () => {
+    for (const body of [{ decision: "allow" }, { decision: "allow", answers: { "Which color?": 3 } }, { decision: "allow", answers: {} }]) {
+      const { code, out } = await runHook(json(body), undefined, ASK);
+      expect(code).toBe(0);
+      expect(out).toBe("");
+    }
+  });
+
+  it("survives a Hive restart: a cut connection is retried and the next answer counts", async () => {
+    let calls = 0;
+    const { code, out } = await runHook((res) => {
+      calls++;
+      if (calls === 1) return void res.socket?.destroy(); // the server died mid-wait
+      json({ decision: "allow" })(res);
+    });
+    expect(code).toBe(0);
+    expect(calls).toBe(2);
+    expect(JSON.parse(out).hookSpecificOutput.decision).toEqual({ behavior: "allow" });
   });
 
   it("exits silently when Claude Code kills it (the terminal answered first)", async () => {

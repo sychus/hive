@@ -1,18 +1,19 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { REASON, type ActionResponse, type Decision, type Snapshot } from "@hive/contracts";
+import { REASON, type ActionResponse, type Snapshot } from "@hive/contracts";
 import { GUARD, checkWrite } from "../actions/guard.ts";
 import { HOOK_GUARD, checkHookRequest } from "../approvals/auth.ts";
 import { isObject, str } from "../shared/json.ts";
 import type { ActionResult } from "../actions/service.ts";
+import type { Verdict } from "../approvals/store.ts";
 import type { SnapshotService } from "../snapshot/service.ts";
 
 /** What the HTTP layer needs from the action service (lets tests inject a fake). */
 export interface Actions {
   sendMessage(sessionId: string, text: unknown): Promise<ActionResult>;
   markReviewed(sessionId: string): Promise<ActionResult>;
-  waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Decision | null>;
-  decideApproval(sessionId: string, approvalId: string, decision: unknown): Promise<ActionResult>;
+  waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal): Promise<Verdict | null>;
+  decideApproval(sessionId: string, approvalId: string, decision: unknown, answers?: unknown): Promise<ActionResult>;
   deleteSession(sessionId: string, confirmName: unknown): Promise<ActionResult>;
   setNotify(sessionId: string, enabled: unknown): Promise<ActionResult>;
 }
@@ -61,8 +62,8 @@ export function createApp(
     const sessionId = isObject(body) ? str(body.session_id) : null;
     const toolName = isObject(body) ? str(body.tool_name) : null;
     if (!sessionId || !SESSION_ID.test(sessionId) || !toolName) return c.json({ decision: null }, 400);
-    const decision = await actions.waitForApproval(sessionId, toolName, isObject(body) ? body.tool_input : null, c.req.raw.signal);
-    return c.json({ decision });
+    const verdict = await actions.waitForApproval(sessionId, toolName, isObject(body) ? body.tool_input : null, c.req.raw.signal);
+    return c.json(verdict ?? { decision: null });
   });
 
   // Every other non-GET request must come from our own UI (see actions/guard.ts).
@@ -95,7 +96,7 @@ export function createApp(
       return c.json({ ok: false, code: REASON.INVALID_SESSION } satisfies ActionResponse, 400);
     }
     const body: unknown = await c.req.json().catch(() => null);
-    return respond(await actions.decideApproval(id, approvalId, isObject(body) ? body.decision : undefined));
+    return respond(await actions.decideApproval(id, approvalId, isObject(body) ? body.decision : undefined, isObject(body) ? body.answers : undefined));
   });
 
   app.post("/api/sessions/:id/delete", async (c) => {

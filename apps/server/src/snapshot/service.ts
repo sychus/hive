@@ -167,7 +167,12 @@ export class SnapshotService {
       attention,
       approvals,
       notify: await this.watched.has(s.sessionId),
-      messageBlocked: approvals.length > 0 ? REASON.PERMISSION_OPEN : messageBlocked(s.online, dialog),
+      messageBlocked:
+        approvals.length === 0
+          ? messageBlocked(s.online, dialog)
+          : approvals.some((a) => a.questions)
+            ? REASON.QUESTION_OPEN
+            : REASON.PERMISSION_OPEN,
     };
   }
 

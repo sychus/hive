@@ -28,7 +28,7 @@ describe("transitionNotifications", () => {
 
   it("notifies a watched session entering 'needs approval', with the command", () => {
     const next = s("a", "waiting_permission", true, {
-      approvals: [{ id: "x", toolName: "Bash", headline: "gh pr merge 482", detail: "{}", at: "" }],
+      approvals: [{ id: "x", toolName: "Bash", headline: "gh pr merge 482", detail: "{}", questions: null, at: "" }],
     });
     const [n] = transitionNotifications(map(s("a", "working")), [next], none);
     expect(n).toMatchObject({ title: "Hive · s-a", subtitle: "Needs your approval", message: "gh pr merge 482", urgent: true });

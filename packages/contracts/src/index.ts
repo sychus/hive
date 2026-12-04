@@ -59,6 +59,7 @@ export const REASON = {
   UNREACHABLE: "unreachable",
   APPROVAL_GONE: "approval_gone",
   BAD_DECISION: "bad_decision",
+  BAD_ANSWERS: "bad_answers",
   NAME_MISMATCH: "name_mismatch",
   NOT_CLAUDE: "not_claude",
   KILL_FAILED: "kill_failed",
@@ -117,6 +118,26 @@ export interface Attention {
 export const DECISION = { ALLOW: "allow", DENY: "deny" } as const;
 export type Decision = (typeof DECISION)[keyof typeof DECISION];
 
+export interface QuestionOption {
+  label: string;
+  description: string | null;
+}
+
+/** One question of an AskUserQuestion call, as Claude asked it. */
+export interface QuestionItem {
+  question: string;
+  /** Short chip Claude gives the question ("Auth method"). */
+  header: string | null;
+  options: QuestionOption[];
+  multiSelect: boolean;
+}
+
+/**
+ * What the UI sends to answer a question card: question text → the chosen label, or the
+ * chosen labels for a multi-select question. The server validates every key and label.
+ */
+export type QuestionAnswers = Record<string, string | string[]>;
+
 /** A permission request waiting for a click in Hive. Its tool input is held in memory only. */
 export interface ApprovalRequest {
   id: string;
@@ -125,6 +146,8 @@ export interface ApprovalRequest {
   headline: string;
   /** Full tool input, pretty-printed JSON (capped), so nothing is approved blind. */
   detail: string;
+  /** Set when Claude is asking questions (AskUserQuestion): the card shows them to answer. */
+  questions: QuestionItem[] | null;
   at: string;
 }
 

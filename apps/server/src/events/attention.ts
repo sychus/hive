@@ -52,11 +52,35 @@ function classifyNotification(e: RawHookEvent): Attention | null {
  * - Notification(idle_prompt) → ignored: not a request to the human.
  * - Stop → finished its turn, until the next prompt.
  */
+/**
+ * AskUserQuestion and ExitPlanMode also arrive as PermissionRequest (measured on 2.1.336), but
+ * for the human they are a question and a plan to approve, not a permission.
+ */
+function dialogFor(e: RawHookEvent): Attention | null {
+  if (e.toolName === "AskUserQuestion") return { kind: ATTENTION_KIND.INPUT, message: "Asked you a question", at: e.at };
+  if (e.toolName === "ExitPlanMode") return { kind: ATTENTION_KIND.INPUT, message: "Waiting for you to approve the plan", at: e.at };
+  return null;
+}
+
+/** The PermissionRequest a notification at index `i` belongs to, unless the human acted in between. */
+function precedingRequest(events: RawHookEvent[], i: number): RawHookEvent | null {
+  for (let j = i - 1; j >= 0; j--) {
+    const e = events[j];
+    if (!e || RESOLVING.has(e.event) || e.event === "Stop") return null;
+    if (e.event === "PermissionRequest") return e;
+  }
+  return null;
+}
+
 export function deriveAttention(events: RawHookEvent[]): Attention | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
     if (!e) continue;
     if (RESOLVING.has(e.event)) return null;
+    if (e.event === "PermissionRequest") {
+      const dialog = dialogFor(e);
+      if (dialog) return dialog;
+    }
     if (e.event === "PermissionRequest") {
       return { kind: ATTENTION_KIND.PERMISSION, message: e.toolName ? `Wants to use ${e.toolName}` : "Asking for permission to continue", at: e.at };
     }
@@ -67,6 +91,13 @@ export function deriveAttention(events: RawHookEvent[]): Attention | null {
       return { kind: ATTENTION_KIND.INPUT, message: "Waiting for you to approve the plan", at: e.at };
     }
     if (e.event === "Notification") {
+      // Claude Code sends a generic "needs your permission" notice a few seconds after ANY
+      // PermissionRequest, questions and plans included: it inherits what that request was.
+      if (e.notificationType === "permission_prompt") {
+        const origin = precedingRequest(events, i);
+        const dialog = origin ? dialogFor(origin) : null;
+        if (dialog) return { ...dialog, at: e.at };
+      }
       const a = classifyNotification(e);
       if (a) return a;
       continue;

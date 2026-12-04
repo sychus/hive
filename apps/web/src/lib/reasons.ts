@@ -15,7 +15,7 @@ const TEXT: Record<ReasonCode, string> = {
   [REASON.HOOKS_NOT_LOADED]:
     "This session hasn't loaded the hooks yet, so Hive can't tell whether a dialog is open. Type once in its terminal or restart it.",
   [REASON.PERMISSION_OPEN]: "A permission request is open: approve or deny it above first, so a message can't answer it by accident.",
-  [REASON.QUESTION_OPEN]: "A question is open. Answer it in the terminal so no option gets picked by accident.",
+  [REASON.QUESTION_OPEN]: "A question is open. Answer it first (above when Hive shows it, or in the terminal), so a message can't pick an option by accident.",
   [REASON.TAB_NOT_FOUND]: "Can't find this session's iTerm2 tab.",
   [REASON.ITERM_UNAVAILABLE]: "iTerm2 didn't respond. Check that your terminal has Automation permission for iTerm2.",
   [REASON.FORBIDDEN_ORIGIN]: "Request refused: it didn't come from Hive's own page.",
@@ -23,6 +23,7 @@ const TEXT: Record<ReasonCode, string> = {
   [REASON.UNREACHABLE]: "Can't reach the local server.",
   [REASON.APPROVAL_GONE]: "That request is no longer waiting: it was answered in the terminal or timed out.",
   [REASON.BAD_DECISION]: "Invalid decision.",
+  [REASON.BAD_ANSWERS]: "Every question needs an answer from its own options.",
   [REASON.NAME_MISMATCH]: "The name you typed doesn't match the session's name.",
   [REASON.NOT_CLAUDE]: "That process isn't Claude Code anymore, so Hive won't stop it.",
   [REASON.KILL_FAILED]: "The process didn't stop. Close it from its terminal.",

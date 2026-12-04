@@ -7,6 +7,7 @@ import { ago, clock, since } from "../lib/format";
 import { projectLabel } from "../lib/project";
 import { ACTIVITY_STYLE } from "../lib/status";
 import { ApprovalCard } from "./ApprovalCard";
+import { QuestionCard } from "./QuestionCard";
 import { Composer } from "./Composer";
 
 const ATTENTION_COPY = {
@@ -149,9 +150,13 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
             </section>
           ) : null}
 
-          {s.approvals.map((a) => (
-            <ApprovalCard key={a.id} sessionId={s.sessionId} request={a} now={now} />
-          ))}
+          {s.approvals.map((a) =>
+            a.questions ? (
+              <QuestionCard key={a.id} sessionId={s.sessionId} request={a} now={now} />
+            ) : (
+              <ApprovalCard key={a.id} sessionId={s.sessionId} request={a} now={now} />
+            ),
+          )}
 
           {s.approvals.length === 0 && s.attention && attention && s.attention.kind !== "finished" ? (
             <section aria-label="Pending decision" className="mt-1 flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-400/10 to-amber-400/3 px-5 py-4.5">
