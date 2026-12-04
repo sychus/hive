@@ -1,15 +1,39 @@
+<div align="center">
+
+<img src="docs/logo.svg" width="88" alt="Hive logo">
+
 # Hive
 
-**A local command center for your Claude Code sessions.** See every session, every subagent and
-every decision waiting on you, in one place.
+**Observability and control for your Claude Code agents.**<br>
+See every session, every subagent and every decision waiting on you, in one local panel.
 
-![Hive asking to approve or deny a command a session wants to run](docs/screenshots/needs-approval.jpg)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8b5cf6)](LICENSE)
+![Platform: macOS](https://img.shields.io/badge/platform-macOS-38bdf8)
+![Node 22+](https://img.shields.io/badge/node-22%2B-22c55e)
+![Runs on localhost](https://img.shields.io/badge/runs%20on-localhost%20only-f59e0b)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-ec4899)](CONTRIBUTING.md)
 
-When you run several Claude Code sessions in parallel, each with its own subagents, it is
-easy to lose track of which one is waiting on you. Hive shows every session in one place:
-which project it is on, whether it is working, idle or waiting for your approval, its
-subagents, tokens and estimated cost, your plan limits, and whether it is also driven
-through Remote Control. You can send a session a message from the panel.
+[Quick start](#try-it-in-30-seconds) ·
+[Features](#what-you-get) ·
+[How it works](#how-it-works) ·
+[Security](#security-model) ·
+[Roadmap](#roadmap) ·
+[Contributing](#contributing)
+
+</div>
+
+https://github.com/user-attachments/assets/d117a015-3885-4e9e-b25d-c7b26f75f093
+
+## Why Hive
+
+Running AI agents in parallel is easy. Keeping up with them is not. With several Claude Code
+sessions open, each with its own subagents, one of them is always waiting on you for a
+permission you didn't see.
+
+Hive shows every session in one place: which project it is on, whether it is working, idle or
+waiting for your approval, its subagents, tokens and estimated cost, and your plan limits. When
+an agent needs you, it comes first, and you can approve, deny or answer it right from the panel.
+It all runs on your machine and never calls Claude's API.
 
 ## Try it in 30 seconds
 
@@ -288,6 +312,14 @@ billed that amount. Measured against Claude Code's own figure it lands within a 
 - [x] Embedded terminal
 - [ ] Remote access over a private network, with mandatory authentication
 
+## Contributing
+
+Issues, ideas and pull requests are welcome, especially from people running agents in parallel
+and from Linux users (Linux support is next on the roadmap). Start with
+[CONTRIBUTING.md](CONTRIBUTING.md); `pnpm demo` gets you a running UI without any Claude Code
+session.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Hive is an unofficial community project, not affiliated with or endorsed by
+Anthropic.
