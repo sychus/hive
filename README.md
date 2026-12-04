@@ -232,9 +232,10 @@ billed that amount. Measured against Claude Code's own figure it lands within a 
 - [x] Read-only view of sessions, agents, usage and plan limits
 - [x] Send a message to a session, mark a finished turn as reviewed
 - [x] Approve or deny permission prompts from the panel
-- [ ] Answer `AskUserQuestion` questions from the panel
+- [ ] Answer `AskUserQuestion` questions and approve plans from the panel
 - [x] Desktop notifications, per session
-- [ ] Restart or resume a session in its iTerm2 tab
+- [ ] Linux support (tmux, notify-send)
+- [ ] Restart or resume a session in its terminal (iTerm2, tmux or Hive's own)
 - [x] Embedded terminal
 - [ ] Remote access over a private network, with mandatory authentication
 
