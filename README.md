@@ -162,6 +162,8 @@ notification type, tool name. It never stores prompt text, tool input or tool ou
 It prints a decision **only** when you clicked Approve or Deny for that exact request. If
 Hive isn't running, the wait times out, anything fails, or you answer in the terminal first
 (Claude Code then stops the hook), it exits silently and the normal prompt stays in charge.
+If the Hive server restarts while a prompt is waiting, the hook reconnects with the new token
+and registers the request again, so the card comes back instead of the prompt being lost.
 
 If you move or rename the checkout, run the installer again: the hooks point at its path.
 
