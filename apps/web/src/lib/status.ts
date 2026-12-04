@@ -43,6 +43,15 @@ export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
     chip: "bg-amber-400/12 text-amber-300",
     needsYou: true,
   },
+  // Busy with nothing written for a while: possibly hung, so it is worth a look like a prompt.
+  [ACTIVITY.STALLED]: {
+    label: "No progress lately",
+    detail: "Busy, but nothing new for 20+ min · check its terminal",
+    dot: "bg-orange-400",
+    text: "text-orange-300",
+    chip: "bg-orange-400/12 text-orange-300",
+    needsYou: true,
+  },
   // A finished turn is a state, not a pending decision: it stays out of the "waiting on you" queue.
   [ACTIVITY.FINISHED]: {
     label: "Finished its turn",

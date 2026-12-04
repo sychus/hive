@@ -2,7 +2,9 @@ import { parseJsonLine } from "../shared/json.ts";
 import { FileTail } from "../shared/tail.ts";
 import { parseHookEvent, type RawHookEvent } from "./attention.ts";
 
-const PER_SESSION_CAP = 50;
+// Parallel subagents multiply events per session: keep enough that a prompt still open after a
+// long wait is never pushed out of the window that decides what is pending.
+const PER_SESSION_CAP = 400;
 
 /** Tails events.jsonl and keeps a bounded history per session plus a global feed. */
 export class EventStore {

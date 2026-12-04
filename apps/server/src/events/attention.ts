@@ -9,6 +9,9 @@ export interface RawHookEvent {
   notificationType: string | null;
   message: string | null;
   toolName: string | null;
+  /** Set when a subagent fired the hook (null = the session's main agent). */
+  agentId: string | null;
+  agentType: string | null;
 }
 
 export function parseHookEvent(raw: unknown): RawHookEvent | null {
@@ -24,34 +27,26 @@ export function parseHookEvent(raw: unknown): RawHookEvent | null {
     notificationType: str(raw.notification_type),
     message: str(raw.message),
     toolName: str(raw.tool_name),
+    agentId: str(raw.agent_id) || null,
+    agentType: str(raw.agent_type) || null,
   };
 }
 
-/** Events that mean the human acted, so any earlier pending attention is resolved. */
-const RESOLVING = new Set(["UserPromptSubmit", "SessionStart", "PostToolUse"]);
-
-function classifyNotification(e: RawHookEvent): Attention | null {
-  const type = e.notificationType ?? "";
-  const message = e.message ?? "";
-  if (type === "permission_prompt") {
-    return { kind: ATTENTION_KIND.PERMISSION, message: message || "Asking for permission to continue", at: e.at };
-  }
-  // Documented types (hooks.md): MCP elicitation forms/URLs and a background agent waiting
-  // need the human. `idle_prompt` ("finished ~60 s ago and you haven't typed") does NOT:
-  // every quiet session gets one.
-  if (type === "elicitation_dialog" || type === "elicitation_url_dialog" || type === "agent_needs_input") {
-    return { kind: ATTENTION_KIND.INPUT, message: message || "Waiting for your answer", at: e.at };
-  }
-  return null;
+/** A prompt in the terminal waiting on the human, and which agent raised it. */
+export interface PendingPrompt {
+  agentId: string | null;
+  agentType: string | null;
+  attention: Attention;
 }
 
-/**
- * The newest relevant hook event decides (signals per hooks.md; confirm in the Phase 0 test):
- * - PermissionRequest / Notification(permission_prompt) → waiting for approval.
- * - PreToolUse(AskUserQuestion | ExitPlanMode) / Notification(elicitation_*, agent_needs_input) → waiting for an answer.
- * - Notification(idle_prompt) → ignored: not a request to the human.
- * - Stop → finished its turn, until the next prompt.
- */
+/** When each agent last wrote to its transcript (null id = the main agent). */
+export type ActivityOf = (agentId: string | null) => string | null;
+const noActivity: ActivityOf = () => null;
+
+const MAIN = "main";
+/** Claude Code's generic "needs your permission" notice follows a request by a few seconds. */
+const NOTICE_WINDOW_MS = 30_000;
+
 /**
  * AskUserQuestion and ExitPlanMode also arrive as PermissionRequest (measured on 2.1.336), but
  * for the human they are a question and a plan to approve, not a permission.
@@ -62,75 +57,149 @@ function dialogFor(e: RawHookEvent): Attention | null {
   return null;
 }
 
-/** The PermissionRequest a notification at index `i` belongs to, unless the human acted in between. */
-function precedingRequest(events: RawHookEvent[], i: number): RawHookEvent | null {
-  for (let j = i - 1; j >= 0; j--) {
-    const e = events[j];
-    if (!e || RESOLVING.has(e.event) || e.event === "Stop") return null;
-    if (e.event === "PermissionRequest") return e;
+function requestAttention(e: RawHookEvent): Attention {
+  return dialogFor(e) ?? { kind: ATTENTION_KIND.PERMISSION, message: e.toolName ? `Wants to use ${e.toolName}` : "Asking for permission to continue", at: e.at };
+}
+
+/**
+ * Notifications that need the human. `idle_prompt` ("finished ~60 s ago and you haven't typed")
+ * does NOT: every quiet session gets one. `permission_prompt` is handled by the caller.
+ */
+function classifyNotification(e: RawHookEvent): Attention | null {
+  const type = e.notificationType ?? "";
+  if (type === "elicitation_dialog" || type === "elicitation_url_dialog" || type === "agent_needs_input") {
+    return { kind: ATTENTION_KIND.INPUT, message: e.message || "Waiting for your answer", at: e.at };
   }
   return null;
 }
 
-export function deriveAttention(events: RawHookEvent[]): Attention | null {
-  for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i];
-    if (!e) continue;
-    if (RESOLVING.has(e.event)) return null;
-    if (e.event === "PermissionRequest") {
-      const dialog = dialogFor(e);
-      if (dialog) return dialog;
-    }
-    if (e.event === "PermissionRequest") {
-      return { kind: ATTENTION_KIND.PERMISSION, message: e.toolName ? `Wants to use ${e.toolName}` : "Asking for permission to continue", at: e.at };
-    }
-    if (e.event === "PreToolUse" && e.toolName === "AskUserQuestion") {
-      return { kind: ATTENTION_KIND.INPUT, message: "Asked you a question", at: e.at };
-    }
-    if (e.event === "PreToolUse" && e.toolName === "ExitPlanMode") {
-      return { kind: ATTENTION_KIND.INPUT, message: "Waiting for you to approve the plan", at: e.at };
-    }
-    if (e.event === "Notification") {
-      // Claude Code sends a generic "needs your permission" notice a few seconds after ANY
-      // PermissionRequest, questions and plans included: it inherits what that request was.
-      if (e.notificationType === "permission_prompt") {
-        const origin = precedingRequest(events, i);
-        const dialog = origin ? dialogFor(origin) : null;
-        if (dialog) return { ...dialog, at: e.at };
+/**
+ * Every prompt still open, ONE PER AGENT, so parallel subagents can't hide each other.
+ * Measured on 2.1.336 with two background subagents:
+ * - A subagent's hooks carry its agent_id; the main agent's carry none.
+ * - When a background subagent finishes, Claude injects its result as a user turn, which fires
+ *   UserPromptSubmit. That resolves only the MAIN agent's prompt, never a subagent's.
+ * - A subagent's prompt ends with its SubagentStop, or when its own transcript moves on (the
+ *   tool result is written only after the human answers; nothing is written while it waits).
+ */
+export function pendingPrompts(events: RawHookEvent[], activityOf: ActivityOf = noActivity): PendingPrompt[] {
+  const pending = new Map<string, PendingPrompt>();
+  let lastRequestAt = Number.NEGATIVE_INFINITY;
+  for (const e of events) {
+    const key = e.agentId ?? MAIN;
+    switch (e.event) {
+      case "SessionStart":
+        pending.clear();
+        break;
+      case "UserPromptSubmit":
+      case "Stop":
+        pending.delete(MAIN);
+        break;
+      case "PostToolUse":
+        pending.delete(key);
+        break;
+      case "SubagentStop":
+        if (e.agentId) pending.delete(e.agentId);
+        break;
+      case "PermissionRequest":
+        lastRequestAt = Date.parse(e.at);
+        pending.set(key, { agentId: e.agentId, agentType: e.agentType, attention: requestAttention(e) });
+        break;
+      case "PreToolUse": {
+        const dialog = dialogFor(e);
+        if (dialog) pending.set(key, { agentId: e.agentId, agentType: e.agentType, attention: dialog });
+        break;
       }
-      const a = classifyNotification(e);
-      if (a) return a;
-      continue;
-    }
-    if (e.event === "Stop") {
-      return { kind: ATTENTION_KIND.FINISHED, message: "Finished its turn", at: e.at };
+      case "Notification": {
+        if (e.notificationType === "permission_prompt") {
+          // The generic notice after a request belongs to that request (whatever it was). Alone,
+          // with no request before it (no PermissionRequest hook installed), it is the signal.
+          if (Date.parse(e.at) - lastRequestAt > NOTICE_WINDOW_MS && pending.size === 0) {
+            pending.set(MAIN, { agentId: null, agentType: null, attention: { kind: ATTENTION_KIND.PERMISSION, message: e.message || "Asking for permission to continue", at: e.at } });
+          }
+          break;
+        }
+        const a = classifyNotification(e);
+        if (a) pending.set(MAIN, { agentId: null, agentType: null, attention: a });
+        break;
+      }
     }
   }
+  // The transcript of the agent that asked moved on after the request: it was answered.
+  return [...pending.values()].filter((p) => {
+    const last = activityOf(p.agentId);
+    return !(last && Date.parse(last) > Date.parse(p.attention.at));
+  });
+}
+
+/** The one prompt to show first: permissions before questions, then the oldest. */
+export function topPrompt(prompts: PendingPrompt[]): Attention | null {
+  if (prompts.length === 0) return null;
+  const rank = (p: PendingPrompt) => (p.attention.kind === ATTENTION_KIND.PERMISSION ? 0 : 1);
+  const [first] = [...prompts].sort((a, b) => rank(a) - rank(b) || a.attention.at.localeCompare(b.attention.at));
+  const who = first!.agentType ? `${first!.agentType} agent · ` : "";
+  const more = prompts.length > 1 ? ` (+${prompts.length - 1} more waiting)` : "";
+  return { ...first!.attention, message: `${who}${first!.attention.message}${more}` };
+}
+
+/** "Finished its turn": the main agent's last Stop, with nothing typed or started after it. */
+function finishedTurn(events: RawHookEvent[]): Attention | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    if (e.event === "UserPromptSubmit" || e.event === "SessionStart") return null;
+    if (e.event === "Stop" && !e.agentId) return { kind: ATTENTION_KIND.FINISHED, message: "Finished its turn", at: e.at };
+  }
   return null;
+}
+
+/** What the session wants from the human now: the top open prompt, else a finished turn. */
+export function deriveAttention(events: RawHookEvent[], activityOf: ActivityOf = noActivity): Attention | null {
+  return topPrompt(pendingPrompts(events, activityOf)) ?? finishedTurn(events);
 }
 
 /**
  * The single rule for "a dialog may be open in the terminal", used by BOTH the UI
  * (composer disabled) and the server (send refused), so they never disagree.
  * - No hook event at all → the session never proved it loaded the hooks: we can't know.
- * - A pending permission/question is resolved once the transcript moved on after it.
+ * - Open while ANY agent has a prompt open: a message could answer a subagent's dialog too.
  */
 export const DIALOG = { NONE: "none", OPEN: "open", UNKNOWN: "unknown" } as const;
 export type DialogState = { state: typeof DIALOG.NONE } | { state: typeof DIALOG.UNKNOWN } | { state: typeof DIALOG.OPEN; attention: Attention };
 
-export function dialogState(events: RawHookEvent[], transcriptLastAt: string | null): DialogState {
+export function dialogState(events: RawHookEvent[], activityOf: ActivityOf = noActivity): DialogState {
   if (events.length === 0) return { state: DIALOG.UNKNOWN };
-  const attention = deriveAttention(events);
-  if (!attention || attention.kind === ATTENTION_KIND.FINISHED) return { state: DIALOG.NONE };
-  if (transcriptLastAt && Date.parse(transcriptLastAt) > Date.parse(attention.at)) return { state: DIALOG.NONE };
-  return { state: DIALOG.OPEN, attention };
+  const top = topPrompt(pendingPrompts(events, activityOf));
+  return top ? { state: DIALOG.OPEN, attention: top } : { state: DIALOG.NONE };
 }
 
-export function activityFor(online: boolean, rawStatus: string | null, attention: Attention | null): Activity {
-  if (!online) return ACTIVITY.OFFLINE;
-  if (attention?.kind === ATTENTION_KIND.PERMISSION) return ACTIVITY.WAITING_PERMISSION;
-  if (attention?.kind === ATTENTION_KIND.INPUT) return ACTIVITY.WAITING_INPUT;
-  if (rawStatus === "busy") return ACTIVITY.WORKING;
-  if (attention?.kind === ATTENTION_KIND.FINISHED) return ACTIVITY.FINISHED;
+export interface ActivityFacts {
+  online: boolean;
+  /** `status` from the session file: "busy" while the main agent works. */
+  rawStatus: string | null;
+  attention: Attention | null;
+  /** Subagents not finished and active within the stall window (they may run in the background). */
+  workingAgents: number;
+  /** Latest transcript activity across the main agent and its subagents. */
+  lastActivityAt: string | null;
+  nowMs: number;
+  stallMs: number;
+}
+
+/**
+ * The session's state, one rule per row, first match wins:
+ * offline → waiting on you (permission, then answer) → working, or stalled when nothing moved
+ * for `stallMs` → finished its turn → idle. Background subagents still working keep a session
+ * "working" even after the main agent's Stop (it stops before they do).
+ */
+export function activityFor(f: ActivityFacts): Activity {
+  if (!f.online) return ACTIVITY.OFFLINE;
+  if (f.attention?.kind === ATTENTION_KIND.PERMISSION) return ACTIVITY.WAITING_PERMISSION;
+  if (f.attention?.kind === ATTENTION_KIND.INPUT) return ACTIVITY.WAITING_INPUT;
+  if (f.rawStatus === "busy") {
+    const quietMs = f.lastActivityAt ? f.nowMs - Date.parse(f.lastActivityAt) : 0;
+    return quietMs > f.stallMs ? ACTIVITY.STALLED : ACTIVITY.WORKING;
+  }
+  if (f.workingAgents > 0) return ACTIVITY.WORKING;
+  if (f.attention?.kind === ATTENTION_KIND.FINISHED) return ACTIVITY.FINISHED;
   return ACTIVITY.IDLE;
 }

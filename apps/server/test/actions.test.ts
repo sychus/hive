@@ -95,12 +95,12 @@ describe("preflightSend", () => {
   const session = { sessionId: ID, pid: 1, online: true } as LiveSession;
   const fg = { tty: "ttys003", foreground: true };
   const ev = (event: string, extra: Partial<RawHookEvent> = {}): RawHookEvent => ({
-    at: "2026-12-03T10:00:00.000Z", event, sessionId: ID, notificationType: null, message: null, toolName: null, ...extra,
+    at: "2026-12-03T10:00:00.000Z", event, sessionId: ID, notificationType: null, message: null, toolName: null, agentId: null, agentType: null, ...extra,
   });
 
   const quiet = [ev("SessionStart")];
   const check = (events: RawHookEvent[], transcriptAt: string | null = null, s = session, p = fg) =>
-    preflightSend(s, p, dialogState(events, transcriptAt));
+    preflightSend(s, p, dialogState(events, () => transcriptAt));
 
   it("allows a live, foreground session with hooks loaded and nothing pending; normalizes the tty", () => {
     expect(check(quiet)).toEqual({ ok: true, tty: "/dev/ttys003" });

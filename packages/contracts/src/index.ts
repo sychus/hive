@@ -9,6 +9,8 @@ export const ACTIVITY = {
   WAITING_PERMISSION: "waiting_permission",
   WAITING_INPUT: "waiting_input",
   FINISHED: "finished",
+  /** Busy, but nothing written to any transcript for a while: may be hung, worth a look. */
+  STALLED: "stalled",
   OFFLINE: "offline",
 } as const;
 export type Activity = (typeof ACTIVITY)[keyof typeof ACTIVITY];

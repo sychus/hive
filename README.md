@@ -30,6 +30,11 @@ pnpm demo         # open http://127.0.0.1:5174
 - **Every session at a glance.** Project and branch, working or idle, online or closed,
   permission mode (auto, plan, accept edits), and whether Remote Control is on.
 - **Subagents.** Which ones are working right now, which finished, and what each one costs.
+  Each subagent's prompts are tracked on their own: two background agents asking at once give
+  two cards, and one finishing never hides the other's pending prompt. A session whose main
+  agent stopped while its background agents still work shows as working, not finished.
+- **No progress lately.** A busy session with nothing new in any transcript for 20 minutes
+  joins "Need you", so a hung session gets a look too (`HIVE_STALL_MS` changes the window).
 - **Usage and cost.** Tokens per session and an API-equivalent cost estimate, including
   subagents and advisor calls, within a few percent of Claude Code's own figure.
 - **Plan limits.** Your 5-hour and weekly usage with reset times, straight from Claude Code.

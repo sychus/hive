@@ -25,6 +25,8 @@ export function notificationFor(prev: Activity, next: SessionView): DesktopNotif
       return { sessionId: next.sessionId, title, subtitle: "Needs your approval", message: next.approvals[0]?.headline ?? next.attention?.message ?? where, urgent: true };
     case ACTIVITY.WAITING_INPUT:
       return { sessionId: next.sessionId, title, subtitle: "Waiting for your answer", message: next.attention?.message ?? where, urgent: true };
+    case ACTIVITY.STALLED:
+      return { sessionId: next.sessionId, title, subtitle: "No progress for 20+ min", message: where, urgent: true };
     case ACTIVITY.FINISHED:
       return { sessionId: next.sessionId, title, subtitle: "Finished its turn", message: where, urgent: false };
     case ACTIVITY.OFFLINE:

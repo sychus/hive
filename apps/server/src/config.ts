@@ -15,6 +15,8 @@ export const config = {
   pollMs: 1500,
   /** A subagent whose transcript was written within this window counts as running. */
   agentActiveWindowMs: 120_000,
+  /** A busy session with no transcript activity (main or subagents) for this long shows as stalled. */
+  stallMs: Number(process.env.HIVE_STALL_MS ?? 20 * 60_000),
   threadLimit: 40,
   /**
    * How long a permission request waits for a click in Hive. The terminal shows the same

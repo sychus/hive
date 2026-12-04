@@ -18,7 +18,9 @@ printf '%s' "$input" | jq -c '(now * 1000 | floor) as $ms | {
   permission_mode: (.permission_mode // null),
   notification_type: (.notification_type // null),
   message: (if .hook_event_name == "Notification" then (.message // null) else null end),
-  tool_name: (.tool_name // null)
+  tool_name: (.tool_name // null),
+  agent_id: (.agent_id // null),
+  agent_type: (.agent_type // null)
 }' >> "$FILE" 2>/dev/null
 
 # Keep the log bounded (~5 MB). The server notices the file was replaced and re-reads it.

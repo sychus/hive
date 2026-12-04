@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { ATTENTION_KIND, REASON, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
+import { AGENT_STATE, ATTENTION_KIND, REASON, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
 import type { AckStore, HiddenStore, WatchStore } from "../actions/store.ts";
 import { showNotification, transitionNotifications, type DesktopNotification } from "../notifications/notify.ts";
 import type { ApprovalStore } from "../approvals/store.ts";
 import { readAgents } from "../agents/tracker.ts";
 import { HOOK_MARKER, TEE_MARKER, config } from "../config.ts";
-import { DIALOG, activityFor, deriveAttention, dialogState, type DialogState } from "../events/attention.ts";
+import { activityFor, deriveAttention, dialogState, type ActivityOf, type DialogState } from "../events/attention.ts";
 import { dialogBlock } from "../actions/preflight.ts";
 import { EventStore } from "../events/store.ts";
 import { gitInfo } from "../git/git.ts";
@@ -13,6 +13,12 @@ import { mergeLimits, readStatuslineRecords } from "../limits/limits.ts";
 import { addCost, addUsage, emptyUsage, type CostTotal } from "../pricing/pricing.ts";
 import { readSessions, type LiveSession } from "../sessions/registry.ts";
 import { TranscriptStore } from "../transcripts/store.ts";
+
+/** When each agent last wrote its transcript: the main agent's summary, or the subagent's own file. */
+function activityLookup(mainLastAt: string | null, agents: { id: string; lastActivityAt: string | null }[]): ActivityOf {
+  const byId = new Map(agents.map((a) => [a.id, a.lastActivityAt]));
+  return (agentId) => (agentId ? (byId.get(agentId) ?? null) : mainLastAt);
+}
 
 /** A finished turn the human already marked as reviewed is no longer surfaced. */
 function withoutReviewed(attention: Attention | null, ackAt: string | null): Attention | null {
@@ -70,7 +76,8 @@ export class SnapshotService {
     await this.events.refresh();
     const path = await this.transcripts.pathFor(sessionId);
     const summary = path ? await this.transcripts.summary(sessionId, path, config.threadLimit) : null;
-    return dialogState(this.events.forSession(sessionId), summary?.lastActivityAt ?? null);
+    const agents = path ? await readAgents(path, sessionId, true, this.transcripts, config.agentActiveWindowMs) : [];
+    return dialogState(this.events.forSession(sessionId), activityLookup(summary?.lastActivityAt ?? null, agents));
   }
 
   refreshSoon(): void {
@@ -126,19 +133,31 @@ export class SnapshotService {
     }
 
     const events = this.events.forSession(s.sessionId);
-    const dialog = dialogState(events, summary?.lastActivityAt ?? null);
-    // Permission/question come from the shared dialog rule; "finished" from the raw signal.
-    const raw = deriveAttention(events);
-    const pending = dialog.state === DIALOG.OPEN ? dialog.attention : raw?.kind === ATTENTION_KIND.FINISHED ? raw : null;
+    const activityOf = activityLookup(summary?.lastActivityAt ?? null, agents);
+    const dialog = dialogState(events, activityOf);
+    const pending = deriveAttention(events, activityOf);
     const approvals = s.online ? this.approvals.forSession(s.sessionId) : [];
     // A request waiting for a click in Hive is the strongest signal of all.
-    const first = approvals[0];
+    const first = approvals.find((a) => !a.questions) ?? approvals[0];
     const attention = first
-      ? { kind: ATTENTION_KIND.PERMISSION, message: first.headline, at: first.at }
+      ? { kind: first.questions ? ATTENTION_KIND.INPUT : ATTENTION_KIND.PERMISSION, message: first.headline, at: first.at }
       : s.online
         ? withoutReviewed(pending, await this.acks.get(s.sessionId))
         : null;
-    const activity = activityFor(s.online, s.status, attention);
+    const lastActivityAt = [summary?.lastActivityAt, ...agents.map((a) => a.lastActivityAt)]
+      .filter((t): t is string => Boolean(t))
+      .sort()
+      .at(-1) ?? null;
+    const nowMs = Date.now();
+    const activity = activityFor({
+      online: s.online,
+      rawStatus: s.status,
+      attention,
+      workingAgents: agents.filter((a) => a.state !== AGENT_STATE.DONE && a.lastActivityAt && nowMs - Date.parse(a.lastActivityAt) < config.stallMs).length,
+      lastActivityAt,
+      nowMs,
+      stallMs: config.stallMs,
+    });
     return {
       pid: s.pid,
       sessionId: s.sessionId,
@@ -154,10 +173,7 @@ export class SnapshotService {
       version: s.version,
       startedAt: new Date(s.startedAt).toISOString(),
       // A session whose work happens in subagents must not look frozen.
-      lastActivityAt: [summary?.lastActivityAt, ...agents.map((a) => a.lastActivityAt)]
-        .filter((t): t is string => Boolean(t))
-        .sort()
-        .at(-1) ?? null,
+      lastActivityAt,
       usage,
       costUsd: cost.usd,
       costPartial: cost.partial,

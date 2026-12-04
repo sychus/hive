@@ -11,6 +11,8 @@ const ev = (event: string, extra: Partial<RawHookEvent> = {}): RawHookEvent => (
   notificationType: null,
   message: null,
   toolName: null,
+  agentId: null,
+  agentType: null,
   ...extra,
 });
 
@@ -42,9 +44,10 @@ describe("attention", () => {
     expect(deriveAttention(ask)).toMatchObject({ kind: "input", message: "Asked you a question" });
     const plan = [ev("PermissionRequest", { toolName: "ExitPlanMode" }), ev("Notification", { notificationType: "permission_prompt" })];
     expect(deriveAttention(plan)).toMatchObject({ kind: "input", message: "Waiting for you to approve the plan" });
-    // A real permission keeps its kind, and a notice after the human acted doesn't inherit an old question.
+    // A real permission keeps its kind.
     expect(deriveAttention([ev("PermissionRequest", { toolName: "Bash" }), ev("Notification", { notificationType: "permission_prompt" })])?.kind).toBe("permission");
-    expect(deriveAttention([ev("PermissionRequest", { toolName: "AskUserQuestion" }), ev("PostToolUse"), ev("Notification", { notificationType: "permission_prompt" })])?.kind).toBe("permission");
+    // The generic notice belongs to the request it follows: once that was answered, it adds nothing.
+    expect(deriveAttention([ev("PermissionRequest", { toolName: "AskUserQuestion" }), ev("PostToolUse"), ev("Notification", { notificationType: "permission_prompt" })])).toBeNull();
   });
 
   it("clears once the human acts", () => {
@@ -55,11 +58,28 @@ describe("attention", () => {
     expect(deriveAttention([ev("UserPromptSubmit"), ev("Stop")])?.kind).toBe("finished");
   });
 
-  it("maps to activity: offline wins, then waiting, then busy", () => {
-    expect(activityFor(false, "busy", null)).toBe("offline");
-    expect(activityFor(true, "busy", { kind: "permission", message: "", at: "" })).toBe("waiting_permission");
-    expect(activityFor(true, "busy", null)).toBe("working");
-    expect(activityFor(true, "idle", null)).toBe("idle");
+  // The state table: one row per rule, first match wins (activityFor's doc comment).
+  const NOW = Date.parse("2026-12-03T12:00:00.000Z");
+  const STALL = 20 * 60_000;
+  const facts = (over: Partial<Parameters<typeof activityFor>[0]>) => ({
+    online: true, rawStatus: "idle", attention: null, workingAgents: 0, lastActivityAt: "2026-12-03T11:59:00.000Z", nowMs: NOW, stallMs: STALL, ...over,
+  });
+  const permission = { kind: "permission" as const, message: "", at: "" };
+  const input = { kind: "input" as const, message: "", at: "" };
+  const finished = { kind: "finished" as const, message: "", at: "" };
+  it.each([
+    ["offline beats everything", facts({ online: false, rawStatus: "busy", attention: permission }), "offline"],
+    ["a permission prompt", facts({ rawStatus: "busy", attention: permission }), "waiting_permission"],
+    ["a question", facts({ attention: input }), "waiting_input"],
+    ["a question even when nothing moved for an hour (never stalled while waiting on you)", facts({ rawStatus: "busy", attention: input, lastActivityAt: "2026-12-03T11:00:00.000Z" }), "waiting_input"],
+    ["busy with recent activity", facts({ rawStatus: "busy" }), "working"],
+    ["busy, nothing written for 21 min", facts({ rawStatus: "busy", lastActivityAt: "2026-12-03T11:39:00.000Z" }), "stalled"],
+    ["busy, quiet for 19 min is still working", facts({ rawStatus: "busy", lastActivityAt: "2026-12-03T11:41:00.000Z" }), "working"],
+    ["main agent stopped but background subagents work", facts({ attention: finished, workingAgents: 2 }), "working"],
+    ["finished its turn", facts({ attention: finished }), "finished"],
+    ["idle", facts({}), "idle"],
+  ])("activity: %s", (_label, f, expected) => {
+    expect(activityFor(f)).toBe(expected);
   });
 });
 
