@@ -46,55 +46,43 @@ pnpm demo         # open http://127.0.0.1:5174
 
 ## What you get
 
-- **"Need you" first.** Sessions waiting for a permission or an answer jump to the top, with
-  the exact command they want to run. A finished turn shows as a calm state, not an alarm.
-- **Approve or deny from the panel.** A permission prompt shows up as a card with the full
-  command and **Approve** / **Deny** buttons. The terminal shows the same prompt at the same
-  time; whichever you answer first wins.
-- **Every session at a glance.** Project and branch, working or idle, online or closed,
-  permission mode (auto, plan, accept edits), and whether Remote Control is on.
-- **Which ticket each session is on.** A chip in the list and a row in the status card: the
-  latest ticket you typed in that session (`ATS-847`), else the one in its git branch. Pin the
-  right one by hand when Hive can't tell. Which prefixes count and where a key links to are
-  yours to set in `~/.claude/hive/config.json` (see [Ticket tracking](#ticket-tracking)).
-- **Subagents.** Which ones are working right now, which finished, and what each one costs.
-  Each subagent's prompts are tracked on their own: two background agents asking at once give
-  two cards, and one finishing never hides the other's pending prompt. A session whose main
-  agent stopped while its background agents still work shows as working, not finished.
-- **No progress lately.** A busy session with nothing new in any transcript for 20 minutes
-  joins "Need you", so a hung session gets a look too (`HIVE_STALL_MS` changes the window).
-- **Usage and cost.** Tokens per session and an API-equivalent cost estimate, including
-  subagents and advisor calls, within a few percent of Claude Code's own figure.
-- **Plan limits.** Your 5-hour and weekly usage with reset times, straight from Claude Code.
-- **Desktop notifications, per session.** Tick the bell on the sessions that matter and get a
-  native macOS notification when one needs your approval, asks you a question, finishes its
-  turn or ends. Click it and Hive opens on that session. Works with the Hive page closed;
-  only the server has to run.
-- **Delete a session.** A trash button on each session, GitHub style: type the session's name
-  to confirm. It stops the Claude Code process and closes its iTerm2 tab; the conversation
-  stays on disk, resumable with `claude --resume <id>`.
-- **Answer questions from the panel.** When Claude asks you something (`AskUserQuestion`), the
-  card shows each question with its options, single or multiple choice. The terminal shows the
-  same question; whichever is answered first wins.
-- **Message a session.** Type into a session's terminal from the panel, with guards that
-  refuse whenever the text could answer a dialog or run in a shell.
-- **Embedded terminal that keeps running.** A real shell on this Mac in the Terminal tab, next
-  to the live hook feed. It runs in Hive's own tmux, so closing the page or restarting Hive
-  doesn't end it: the view reconnects by itself and everything is where you left it. Select
-  text with the mouse to copy it (Option+drag for a plain selection). Reach the same shell from
-  any terminal with `tmux -L hive attach`. "Restart shell" ends what runs in it, after a second
-  click. Without tmux 3.2+, it falls back to a plain login shell that ends with the page.
-- **Terminal tabs.** As many shells as you want, side by side: run `claude` in one and keep
-  working in another. Each tab is titled by what runs in it ("claude · hive") and keeps running
-  when you switch away. Closing a tab that runs something takes a second click. From iTerm,
-  `tmux -L hive ls` lists them and `tmux -L hive attach -t <tab>` opens one.
-- **Live.** Updates stream in; the page recovers on its own if the server restarts.
+### Answer your agents without switching windows
+
+- **"Need you" first.** Sessions waiting on a permission or an answer jump to the top, with the exact command.
+- **Approve or deny** a permission prompt from its card. The terminal shows it too: whoever answers first wins.
+- **Answer questions** Claude asks you (`AskUserQuestion`), single or multiple choice.
+- **Message a session** from the panel, with guards so a message never answers a dialog by accident.
+- **Desktop notifications** for the sessions you watch, even with the page closed. [Setup](#desktop-notifications)
+
+| A permission prompt, approved from the panel | A question from Claude, answered from the panel |
+|---|---|
+| ![Permission card with Approve and Deny](docs/screenshots/needs-approval.jpg) | ![Question card with single and multiple choice options](docs/screenshots/question.jpg) |
+
+### Every session at a glance
+
+- **Status:** project and branch, working, idle or closed, permission mode, Remote Control.
+- **Ticket** each session is on (`ATS-847`), from your prompts or its branch, or pinned by hand. [Setup](#ticket-tracking)
+- **Subagents:** which are working, which finished, what each costs. Each one's prompts are tracked on their own.
+- **No progress lately:** a busy session with nothing new for 20 minutes joins "Need you".
+- **Usage and cost:** tokens and an API-equivalent estimate, within a few percent of Claude Code's own figure.
+- **Plan limits:** your 5-hour and weekly usage, with reset times.
 
 | A session working with two agents in parallel | A finished turn, ready to review |
 |---|---|
 | ![Session working with two subagents](docs/screenshots/agents-working.jpg) | ![Session that finished its turn](docs/screenshots/finished-turn.jpg) |
-| **A question from Claude, answered from the panel** | **The embedded terminal, with tabs that keep running** |
-| ![Question card with single and multiple choice options](docs/screenshots/question.jpg) | ![Embedded terminal with two tabs, the test suite green](docs/screenshots/terminal.jpg) |
+
+### A terminal that keeps running
+
+- **Tabs:** run `claude` in one and keep working in another. Each is titled by what runs in it.
+- **Survives** a closed page and a Hive restart: it runs in Hive's own tmux.
+- **Copy** by selecting with the mouse. Open any tab from iTerm too. [Details](#embedded-terminal)
+
+<p align="center"><img src="docs/screenshots/terminal.jpg" width="720" alt="Embedded terminal with two tabs, the test suite green"></p>
+
+### Housekeeping
+
+- **Delete a session** GitHub style, by typing its name. The conversation stays resumable.
+- **Live:** updates stream in, and the page reconnects on its own if the server restarts.
 
 ## How it works
 
@@ -178,6 +166,25 @@ notifications**. Tick the bell on a session in Hive and you're set.
 Without `terminal-notifier`, Hive falls back to `osascript`. On recent macOS those
 notifications are often dropped silently when they come from a terminal, which is why
 `terminal-notifier` is the recommended path.
+
+## Embedded terminal
+
+The Terminal tab is a real shell on this Mac. With [tmux](https://github.com/tmux/tmux) 3.2+
+installed, it runs in Hive's own tmux, on its own socket and with its own config
+(`scripts/tmux/hive.conf`): your `~/.tmux.conf` and your tmux sessions are never touched.
+
+- **Tabs** are tmux sessions. `+` opens one in your home folder; closing one that runs
+  something takes a second click.
+- **Nothing ends when you leave.** Closing the page or restarting Hive only detaches; the view
+  reconnects by itself and tmux redraws everything.
+- **Copy:** drag to select and the text lands in your clipboard. Option+drag makes a plain
+  browser selection instead (copy it with Cmd+C).
+- **From any terminal:** `tmux -L hive ls` lists the tabs, `tmux -L hive attach -t <tab>`
+  opens one.
+- **Restart shell** ends everything running in the current tab, after a second click.
+
+Without tmux 3.2+ (or with `HIVE_TERMINAL_BACKEND=shell`), the tab is a plain login shell
+that ends when the page closes.
 
 ## Ticket tracking
 
