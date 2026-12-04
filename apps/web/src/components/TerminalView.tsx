@@ -1,6 +1,12 @@
-import type { HookEvent } from "@hive/contracts";
+import { useEffect, useState } from "react";
+import type { HookEvent, TerminalTab } from "@hive/contracts";
+import { closeTerminalTab, newTerminalTab } from "../lib/actions";
 import { clock } from "../lib/format";
 import { Shell } from "./Shell";
+import { TerminalTabs } from "./TerminalTabs";
+
+const MAIN = "main";
+const STORED_TAB = "hive.terminal.tab";
 
 const EVENT_COLOR: Record<string, string> = {
   Notification: "text-amber-300",
@@ -17,15 +23,53 @@ interface TerminalViewProps {
   terminal: boolean;
   /** The shell runs in Hive's tmux and survives a closed page or a server restart. */
   persistent: boolean;
+  /** Tabs (tmux sessions), oldest first; empty until the first one exists. */
+  tabs: TerminalTab[];
   visible: boolean;
 }
 
 /** The embedded shell, with the live hook feed beside it. */
-export function TerminalView({ events, hooks, terminal, persistent, visible }: TerminalViewProps) {
+export function TerminalView({ events, hooks, terminal, persistent, tabs, visible }: TerminalViewProps) {
+  const [active, setActive] = useState<string>(() => localStorage.getItem(STORED_TAB) ?? MAIN);
+  const [creating, setCreating] = useState(false);
+  // A tab created a moment ago may not be in the snapshot yet: don't fall back away from it.
+  const [justCreated, setJustCreated] = useState<string | null>(null);
+
+  // Before any tab exists, "main" stands in: connecting to it creates it.
+  const shown: TerminalTab[] = tabs.length > 0 ? tabs : [{ id: MAIN, title: "~", busy: false }];
+  const current = shown.some((t) => t.id === active) || active === justCreated ? active : shown[0]!.id;
+
+  useEffect(() => {
+    localStorage.setItem(STORED_TAB, current);
+    if (justCreated && tabs.some((t) => t.id === justCreated)) setJustCreated(null);
+  }, [current, justCreated, tabs]);
+
+  const openTab = async () => {
+    setCreating(true);
+    const id = await newTerminalTab();
+    setCreating(false);
+    if (id) {
+      setJustCreated(id);
+      setActive(id);
+    }
+  };
+
+  const closeTab = async (id: string) => {
+    const index = shown.findIndex((t) => t.id === id);
+    if (!(await closeTerminalTab(id))) return;
+    if (id === current) setActive(shown[index + 1]?.id ?? shown[index - 1]?.id ?? MAIN);
+  };
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-6 py-5">
       {terminal ? (
-        <Shell visible={visible} persistent={persistent} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {persistent ? (
+            <TerminalTabs tabs={shown} active={current} creating={creating} onSelect={setActive} onNew={() => void openTab()} onClose={(id) => void closeTab(id)} />
+          ) : null}
+          {/* One live connection: the active tab. Switching remounts it and tmux redraws. */}
+          <Shell key={current} visible={visible} persistent={persistent} tab={current} />
+        </div>
       ) : (
         <section className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-white/15 bg-panel/50 p-5 text-center">
           <div>

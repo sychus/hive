@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { spawn } from "node-pty";
 import { config } from "../config.ts";
 import { shellEnv, type SpawnPty } from "./manager.ts";
-import { attachArgs, killSession, supportedVersion, tmuxVersion } from "./tmux.ts";
+import { DEFAULT_TAB, attachArgs, killSession, supportedVersion, tmuxVersion } from "./tmux.ts";
 
 /**
  * node-pty 1.1.0 ships its macOS prebuilt spawn-helper without the exec bit, and its
@@ -42,8 +42,9 @@ export function nodePtySpawn(backend: TerminalBackend): SpawnPty {
   const shell = process.env.SHELL || "/bin/zsh";
   const target = { socket: config.terminal.tmuxSocket, conf: config.terminal.tmuxConf };
   return (cols, rows, opts = {}) => {
-    if (backend === "tmux" && opts.fresh) killSession(target);
-    const [file, args] = backend === "tmux" ? ["tmux", attachArgs(target, homedir())] : [shell, ["-l"]];
+    const tab = opts.tab ?? DEFAULT_TAB;
+    if (backend === "tmux" && opts.fresh) killSession(target, tab);
+    const [file, args] = backend === "tmux" ? ["tmux", attachArgs(target, homedir(), tab)] : [shell, ["-l"]];
     return spawn(file, args, {
       name: "xterm-256color",
       cols,

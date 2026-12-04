@@ -56,6 +56,10 @@ pnpm demo         # open http://127.0.0.1:5174
   text with the mouse to copy it (Option+drag for a plain selection). Reach the same shell from
   any terminal with `tmux -L hive attach`. "Restart shell" ends what runs in it, after a second
   click. Without tmux 3.2+, it falls back to a plain login shell that ends with the page.
+- **Terminal tabs.** As many shells as you want, side by side: run `claude` in one and keep
+  working in another. Each tab is titled by what runs in it ("claude · hive") and keeps running
+  when you switch away. Closing a tab that runs something takes a second click. From iTerm,
+  `tmux -L hive ls` lists them and `tmux -L hive attach -t <tab>` opens one.
 - **Live.** Updates stream in; the page recovers on its own if the server restarts.
 
 | A session working with two agents in parallel | A finished turn, ready to review |

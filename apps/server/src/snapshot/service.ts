@@ -13,6 +13,8 @@ import { mergeLimits, readStatuslineRecords } from "../limits/limits.ts";
 import { addCost, addUsage, emptyUsage, type CostTotal } from "../pricing/pricing.ts";
 import { readSessions, type LiveSession } from "../sessions/registry.ts";
 import { TranscriptStore } from "../transcripts/store.ts";
+import { listTabs } from "../terminal/tmux.ts";
+import { homedir } from "node:os";
 
 /** When each agent last wrote its transcript: the main agent's summary, or the subagent's own file. */
 function activityLookup(mainLastAt: string | null, agents: { id: string; lastActivityAt: string | null }[]): ActivityOf {
@@ -119,6 +121,9 @@ export class SnapshotService {
       sessions: views.sort((a, b) => Number(b.online) - Number(a.online) || b.startedAt.localeCompare(a.startedAt)),
       limits: mergeLimits(statusline),
       integrations: { ...integrations, terminal: true, terminalPersistent: this.terminalPersistent },
+      terminalTabs: this.terminalPersistent
+        ? await listTabs({ socket: config.terminal.tmuxSocket, conf: config.terminal.tmuxConf }, homedir())
+        : [],
       events,
     };
   }

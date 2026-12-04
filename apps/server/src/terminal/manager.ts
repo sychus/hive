@@ -11,6 +11,8 @@ export interface PtyLike {
 export interface SpawnOptions {
   /** End what runs in the shell and start over ("Restart shell"). Only meaningful with tmux. */
   fresh?: boolean;
+  /** Which tab (tmux session) to attach to; tmux backend only. */
+  tab?: string;
 }
 
 export type SpawnPty = (cols: number, rows: number, opts?: SpawnOptions) => PtyLike;
@@ -27,7 +29,7 @@ export class TerminalManager {
 
   constructor(
     private readonly spawn: SpawnPty,
-    private readonly max = 4,
+    private readonly max = 8,
   ) {}
 
   get count(): number {

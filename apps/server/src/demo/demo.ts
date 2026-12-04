@@ -301,6 +301,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
       updatedAt: ago(now, 0),
     },
     integrations: { hooks: true, statusline: true, terminal: false, terminalPersistent: false },
+    terminalTabs: [],
     events: [
       event(0, "SubagentStop", "api-gateway", "Explore"),
       event(2, "PermissionRequest", "reviewer", "Bash"),

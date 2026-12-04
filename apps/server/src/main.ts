@@ -13,6 +13,8 @@ import { DemoSource, demoActions } from "./demo/demo.ts";
 import { SnapshotService } from "./snapshot/service.ts";
 import { TerminalManager } from "./terminal/manager.ts";
 import { nodePtySpawn, resolveBackend } from "./terminal/pty.ts";
+import { createTab, killSession } from "./terminal/tmux.ts";
+import { homedir } from "node:os";
 import { mountTerminal } from "./terminal/route.ts";
 
 /** HIVE_DEMO=1 serves invented sessions and never touches a terminal (see demo/demo.ts). */
@@ -53,8 +55,10 @@ if ("setTerminalPersistent" in service) service.setTerminalPersistent(backend ==
 if (backend) console.log(`[hive] terminal: ${backend === "tmux" ? `tmux (socket "${config.terminal.tmuxSocket}")` : "login shell (no tmux 3.2+ found)"}`);
 const ws = createNodeWebSocket({ app });
 if (terminals) {
+  const target = { socket: config.terminal.tmuxSocket, conf: config.terminal.tmuxConf };
   mountTerminal(app, ws.upgradeWebSocket, {
     manager: terminals,
+    tabs: backend === "tmux" ? { create: () => createTab(target, homedir()), close: (tab) => killSession(target, tab) } : undefined,
     port: config.port,
     origins,
     audit: (action, pid, result) =>

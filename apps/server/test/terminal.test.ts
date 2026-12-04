@@ -177,3 +177,42 @@ describe("shellEnv", () => {
     expect(env.HIVE_TERMINAL).toBe("1");
   });
 });
+
+describe("terminal tabs endpoints", () => {
+  const actions = {} as Actions;
+  const service = { current: () => null, build: async () => ({}) as never, subscribe: () => () => {} };
+
+  function appWithTabs() {
+    const app = createApp(service as never, 4777, actions, ORIGINS, null);
+    const ws = createNodeWebSocket({ app });
+    const tabs = { create: vi.fn(() => "t-new"), close: vi.fn() };
+    const audit = vi.fn();
+    mountTerminal(app, ws.upgradeWebSocket, { manager: new TerminalManager(vi.fn()), tabs, port: 4777, origins: ORIGINS, audit });
+    return { app, tabs, audit };
+  }
+  const post = (path: string, origin: string, host = HOST) =>
+    new Request(`http://${HOST}${path}`, { method: "POST", headers: { host, origin, "content-type": "application/json" }, body: "{}" });
+
+  it("creates and closes tabs from our own UI, and audits both", async () => {
+    const { app, tabs, audit } = appWithTabs();
+    const created = await app.request(post("/api/terminal/tabs", "http://127.0.0.1:5173"));
+    expect(await created.json()).toEqual({ ok: true, id: "t-new" });
+    expect((await app.request(post("/api/terminal/tabs/t-new/close", "http://127.0.0.1:5173"))).status).toBe(200);
+    expect(tabs.close).toHaveBeenCalledWith("t-new");
+    expect(audit.mock.calls.map((c) => c[0])).toEqual(["terminal_tab_new", "terminal_tab_close"]);
+  });
+
+  it("refuses another site, and a non-loopback Host, before touching tmux", async () => {
+    const { app, tabs } = appWithTabs();
+    expect((await app.request(post("/api/terminal/tabs", "https://evil.example"))).status).toBe(403);
+    expect((await app.request(post("/api/terminal/tabs/main/close", "http://127.0.0.1:5173", "hive.example.ts.net"))).status).toBe(403);
+    expect(tabs.create).not.toHaveBeenCalled();
+    expect(tabs.close).not.toHaveBeenCalled();
+  });
+
+  it("never passes an invalid tab id to tmux", async () => {
+    const { app, tabs } = appWithTabs();
+    expect((await app.request(post("/api/terminal/tabs/-t/close", "http://127.0.0.1:5173"))).status).toBe(400);
+    expect(tabs.close).not.toHaveBeenCalled();
+  });
+});

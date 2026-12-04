@@ -66,7 +66,7 @@ export function clipboardText(data: string): string | null {
  *   restart only detaches; the view reconnects by itself and tmux redraws everything.
  * - not persistent: a login shell that lives as long as this component.
  */
-export function Shell({ visible, persistent }: { visible: boolean; persistent: boolean }) {
+export function Shell({ visible, persistent, tab }: { visible: boolean; persistent: boolean; tab: string }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const [state, setState] = useState<State>(STATE.CONNECTING);
@@ -116,7 +116,7 @@ export function Shell({ visible, persistent }: { visible: boolean; persistent: b
     const connect = (fresh: boolean) => {
       const scheme = window.location.protocol === "https:" ? "wss" : "ws";
       const ws = new WebSocket(
-        `${scheme}://${window.location.host}/api/terminal?cols=${terminal.cols}&rows=${terminal.rows}${fresh ? "&fresh=1" : ""}`,
+        `${scheme}://${window.location.host}/api/terminal?cols=${terminal.cols}&rows=${terminal.rows}&tab=${encodeURIComponent(tab)}${fresh ? "&fresh=1" : ""}`,
       );
       socket = ws;
       ws.onopen = () => {
@@ -169,7 +169,7 @@ export function Shell({ visible, persistent }: { visible: boolean; persistent: b
       terminal.dispose();
       term.current = null;
     };
-  }, [generation, persistent]);
+  }, [generation, persistent, tab]);
 
   // "Restart shell" ends everything running in the tmux session: ask for a second click.
   useEffect(() => {

@@ -33,3 +33,28 @@ export const setNotify = (sessionId: string, enabled: boolean) =>
 
 export const markReviewed = (sessionId: string) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/reviewed`, {});
+
+/** Opens a new terminal tab (a tmux session in your home folder) and returns its id. */
+export async function newTerminalTab(): Promise<string | null> {
+  try {
+    const res = await fetch("/api/terminal/tabs", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; id?: string } | null;
+    return res.ok && data?.ok && data.id ? data.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Closes a terminal tab and ends everything running in it. */
+export async function closeTerminalTab(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/terminal/tabs/${encodeURIComponent(id)}/close`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

@@ -208,6 +208,15 @@ export interface Integrations {
   terminalPersistent: boolean;
 }
 
+/** One tab of the embedded terminal (a session in Hive's own tmux). */
+export interface TerminalTab {
+  id: string;
+  /** What runs in it and where: "claude · hive", or just the folder for an idle shell. */
+  title: string;
+  /** Something other than the shell is running: closing the tab would end it. */
+  busy: boolean;
+}
+
 export interface HookEvent {
   at: string;
   event: string;
@@ -221,6 +230,8 @@ export interface Snapshot {
   sessions: SessionView[];
   limits: PlanLimits;
   integrations: Integrations;
+  /** The terminal's tabs, oldest first; empty without the tmux backend. */
+  terminalTabs: TerminalTab[];
   events: HookEvent[];
 }
 
