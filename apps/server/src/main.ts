@@ -5,6 +5,7 @@ import { allowedOrigins } from "./actions/guard.ts";
 import { writeHookAuth } from "./approvals/auth.ts";
 import { ApprovalStore } from "./approvals/store.ts";
 import { itermAdapter } from "./actions/iterm.ts";
+import { routedAdapter, tmuxAdapter } from "./actions/tmux-send.ts";
 import { ActionService } from "./actions/service.ts";
 import { AckStore, HiddenStore, TicketStore, WatchStore, audit } from "./actions/store.ts";
 import { config } from "./config.ts";
@@ -35,7 +36,8 @@ function real() {
   refresh = () => service.refreshSoon();
   resolved = (sessionId, agentId, at) => service.markResolved(sessionId, agentId, at);
   const actions = new ActionService({
-    adapter: itermAdapter,
+    // Sessions started in Hive's own terminal live in its tmux, not in an iTerm2 tab.
+    adapter: routedAdapter(tmuxAdapter(config.terminal.tmuxSocket), itermAdapter),
     acks,
     hidden,
     watched,
