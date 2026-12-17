@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { AGENT_STATE, ATTENTION_KIND, REASON, TICKET_SOURCE, type SessionTicket, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
 import type { AckStore, HiddenStore, TicketStore, WatchStore } from "../actions/store.ts";
 import { TicketConfigFile, branchTicket, latestTicket, ticketUrl, type TicketConfig } from "../tickets/tickets.ts";
-import { showNotification, transitionNotifications, type DesktopNotification } from "../notifications/notify.ts";
+import { routeNotification, showNotification, transitionNotifications, type DesktopNotification } from "../notifications/notify.ts";
 import type { ApprovalStore } from "../approvals/store.ts";
 import { readAgents } from "../agents/tracker.ts";
 import { HOOK_MARKER, TEE_MARKER, config } from "../config.ts";
@@ -93,6 +93,14 @@ export class SnapshotService {
       showNotification(n, `http://127.0.0.1:${config.webPort}/?session=${encodeURIComponent(n.sessionId)}`),
   ) {}
 
+  /** Open pages that can show notifications themselves; while any exists the system notifier stays quiet. */
+  private readonly notificationSinks = new Set<(n: DesktopNotification) => void>();
+
+  subscribeNotifications(sink: (n: DesktopNotification) => void): () => void {
+    this.notificationSinks.add(sink);
+    return () => this.notificationSinks.delete(sink);
+  }
+
   /** Previous snapshot's sessions, to notify on transitions only (never on the first build). */
   private previous: Map<string, SessionView> | null = null;
 
@@ -102,7 +110,7 @@ export class SnapshotService {
     // Sessions deleted from Hive on purpose don't announce that they ended.
     const hidden = new Set<string>();
     if (prev) for (const s of prev.values()) if (await this.hidden.isHidden(s.sessionId, s.pid)) hidden.add(s.sessionId);
-    for (const n of transitionNotifications(prev, snap.sessions, (s) => hidden.has(s.sessionId))) this.notify(n);
+    for (const n of transitionNotifications(prev, snap.sessions, (s) => hidden.has(s.sessionId))) routeNotification(n, this.notificationSinks, this.notify);
   }
 
   /** Re-reads events.jsonl and the transcript now; used by actions that must not trust the cached snapshot. */

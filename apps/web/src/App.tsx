@@ -6,12 +6,19 @@ import { SessionDetail } from "./components/SessionDetail";
 import { FILTER, SessionList, type Filter } from "./components/SessionList";
 import { TerminalView } from "./components/TerminalView";
 import { TopBar, VIEW, type View } from "./components/TopBar";
+import { useDesktopNotifications } from "./hooks/useDesktopNotifications";
 import { useNow, useSnapshot } from "./hooks/useSnapshot";
+import { showDesktopNotification } from "./lib/desktopNotify";
 import { needsYou } from "./lib/status";
 
 /** Container: owns data and UI state; every component below it only renders props. */
 export function App() {
-  const { snapshot, connection } = useSnapshot();
+  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("session"));
+  const notifications = useDesktopNotifications(setSelectedId);
+  const { snapshot, connection } = useSnapshot({
+    notify: notifications.permission === "granted",
+    onNotification: (n) => void showDesktopNotification(n),
+  });
   const now = useNow();
   const [view, setView] = useState<View>(VIEW.SESSIONS);
   // The shell mounts on the first visit to Terminal and then stays alive (hidden) while you
@@ -22,8 +29,6 @@ export function App() {
     setView(v);
   };
   const [filter, setFilter] = useState<Filter>(FILTER.ALL);
-  // A desktop notification opens Hive with ?session=<id>: start on that session.
-  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("session"));
   const [deleting, setDeleting] = useState<SessionView | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -34,7 +39,13 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <TopBar snapshot={snapshot} connection={connection} view={view} onView={showView} />
+      <TopBar
+        snapshot={snapshot}
+        connection={connection}
+        view={view}
+        onView={showView}
+        onEnableNotifications={notifications.permission === "default" ? () => void notifications.request() : null}
+      />
 
       {!snapshot ? (
         <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">

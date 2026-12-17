@@ -12,9 +12,11 @@ interface TopBarProps {
   connection: Connection;
   view: View;
   onView: (v: View) => void;
+  /** Set only while the browser has not been asked yet; null hides the button. */
+  onEnableNotifications: (() => void) | null;
 }
 
-export function TopBar({ snapshot, connection, view, onView }: TopBarProps) {
+export function TopBar({ snapshot, connection, view, onView, onEnableNotifications }: TopBarProps) {
   const online = snapshot?.sessions.filter((s) => s.online) ?? [];
   const waiting = online.filter(needsYou).length;
   const agents = online.reduce((n, s) => n + runningAgents(s), 0);
@@ -80,6 +82,15 @@ export function TopBar({ snapshot, connection, view, onView }: TopBarProps) {
             <span className="text-amber-300/50">·</span>
             week <b>{week ? `${Math.round(week.usedPercentage)}%` : "—"}</b>
           </span>
+        ) : null}
+        {onEnableNotifications ? (
+          <button
+            type="button"
+            onClick={onEnableNotifications}
+            className="rounded-full border border-violet-400/40 bg-violet-500/15 px-3 py-1 text-xs font-medium text-violet-200 hover:bg-violet-500/25"
+          >
+            Enable notifications
+          </button>
         ) : null}
         <span
           className={cn(

@@ -207,6 +207,16 @@ export interface PlanLimits {
   updatedAt: string | null;
 }
 
+/** A desktop notification pushed to a page that declared it can show them (SSE event "notification"). */
+export interface NotificationEvent {
+  sessionId: string;
+  title: string;
+  subtitle: string;
+  message: string;
+  /** Waiting on the human: louder than a plain "finished". */
+  urgent: boolean;
+}
+
 export interface Integrations {
   hooks: boolean;
   statusline: boolean;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SessionView } from "@hive/contracts";
 import { WatchStore } from "../src/actions/store.ts";
-import { notifierArgs, transitionNotifications } from "../src/notifications/notify.ts";
+import { notifierArgs, routeNotification, transitionNotifications, type DesktopNotification } from "../src/notifications/notify.ts";
 
 const s = (id: string, activity: SessionView["activity"], notify = true, extra: Partial<SessionView> = {}): SessionView =>
   ({
@@ -88,5 +88,23 @@ describe("notifierArgs", () => {
       "-group", "hive-abc",
       "-open", "http://127.0.0.1:5173/?session=abc",
     ]);
+  });
+});
+
+describe("routeNotification", () => {
+  const n: DesktopNotification = { sessionId: "a", title: "t", subtitle: "s", message: "m", urgent: true };
+
+  it("falls back to the system notifier when no page can show it", () => {
+    const system: DesktopNotification[] = [];
+    expect(routeNotification(n, new Set(), (x) => system.push(x))).toBe("system");
+    expect(system).toEqual([n]);
+  });
+
+  it("goes only to the page when one is connected: never both, so no duplicates", () => {
+    const system: DesktopNotification[] = [];
+    const page: DesktopNotification[] = [];
+    expect(routeNotification(n, new Set([(x) => page.push(x)]), (x) => system.push(x))).toBe("page");
+    expect(page).toEqual([n]);
+    expect(system).toEqual([]);
   });
 });

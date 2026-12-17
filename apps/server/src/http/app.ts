@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { REASON, type ActionResponse, type Snapshot } from "@hive/contracts";
+import { REASON, type ActionResponse, type NotificationEvent, type Snapshot } from "@hive/contracts";
 import { GUARD, checkWrite } from "../actions/guard.ts";
 import { HOOK_GUARD, checkHookRequest } from "../approvals/auth.ts";
 import { isObject, str } from "../shared/json.ts";
@@ -32,7 +32,7 @@ export function isAllowedHost(host: string | undefined, port: number): boolean {
   return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
 }
 
-type SnapshotSource = Pick<SnapshotService, "current" | "build" | "subscribe" | "refreshSoon">;
+type SnapshotSource = Pick<SnapshotService, "current" | "build" | "subscribe" | "refreshSoon" | "subscribeNotifications">;
 
 export function createApp(
   service: SnapshotSource,
@@ -144,23 +144,30 @@ export function createApp(
     return c.json(snap);
   });
 
-  app.get("/api/stream", (c) =>
-    streamSSE(c, async (stream) => {
-      const queue: Snapshot[] = [];
+  // ?notify=1: this page has notification permission and shows them itself (see routeNotification).
+  app.get("/api/stream", (c) => {
+    const pageNotifies = c.req.query("notify") === "1";
+    return streamSSE(c, async (stream) => {
+      const queue: { event: string; data: string }[] = [];
       let wake: (() => void) | null = null;
-      const unsubscribe = service.subscribe((s) => {
-        queue.push(s);
+      const push = (event: string, data: unknown) => {
+        queue.push({ event, data: JSON.stringify(data) });
         wake?.();
-      });
+      };
+      const unsubscribe = service.subscribe((s) => push("snapshot", s));
+      const unsubscribeNotifications = pageNotifies
+        ? service.subscribeNotifications((n) => push("notification", n satisfies NotificationEvent))
+        : () => {};
       stream.onAbort(() => {
         unsubscribe();
+        unsubscribeNotifications();
         wake?.();
       });
 
       while (!stream.aborted) {
         const next = queue.shift();
         if (next) {
-          await stream.writeSSE({ event: "snapshot", data: JSON.stringify(next) });
+          await stream.writeSSE(next);
           continue;
         }
         await new Promise<void>((resolve) => {
@@ -170,8 +177,8 @@ export function createApp(
         wake = null;
         if (queue.length === 0 && !stream.aborted) await stream.writeSSE({ event: "ping", data: "" });
       }
-    }),
-  );
+    });
+  });
 
   return app;
 }

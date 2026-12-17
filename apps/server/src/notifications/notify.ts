@@ -99,3 +99,21 @@ export function showNotification(n: DesktopNotification, openUrl: string): void 
   }
   execFile("osascript", ["-e", SCRIPT, n.message.slice(0, 200), n.title, n.subtitle, n.urgent ? "Glass" : "Pop"], { timeout: 5000 }, () => {});
 }
+
+/**
+ * Pure routing: a page that can show notifications (permission granted) gets them over the
+ * stream and looks like Hive; with none connected the macOS notifier is the fallback, so a closed
+ * browser never means a lost alert. Exactly one route per notification: never both.
+ */
+export function routeNotification(
+  n: DesktopNotification,
+  sinks: ReadonlySet<(n: DesktopNotification) => void>,
+  fallback: (n: DesktopNotification) => void,
+): "page" | "system" {
+  if (sinks.size === 0) {
+    fallback(n);
+    return "system";
+  }
+  for (const sink of sinks) sink(n);
+  return "page";
+}

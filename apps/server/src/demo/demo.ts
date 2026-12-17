@@ -403,6 +403,11 @@ export class DemoSource {
     return this.last;
   }
 
+  /** The demo never produces notifications. */
+  subscribeNotifications(): () => void {
+    return () => {};
+  }
+
   /** Nothing to re-read in demo mode: the snapshot is synthetic. */
   refreshSoon(): void {}
 

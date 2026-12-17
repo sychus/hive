@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { Snapshot } from "@hive/contracts";
+import { useEffect, useRef, useState } from "react";
+import type { NotificationEvent, Snapshot } from "@hive/contracts";
 
 const CONNECTION = {
   CONNECTING: "connecting",
@@ -25,7 +25,11 @@ const MAX_BACKOFF_MS = 3_000;
  * and the UI silently freezes on old data. So reconnection is handled here: on a closed
  * source, with backoff, and by a watchdog when nothing arrives for too long.
  */
-export function useSnapshot() {
+export function useSnapshot(options: { notify: boolean; onNotification: (n: NotificationEvent) => void }) {
+  // A ref: a new callback identity must not tear the stream down and reconnect.
+  const onNotification = useRef(options.onNotification);
+  onNotification.current = options.onNotification;
+  const { notify } = options;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [connection, setConnection] = useState<Connection>(CONNECTION.CONNECTING);
 
@@ -55,10 +59,14 @@ export function useSnapshot() {
     const connect = () => {
       source?.close();
       lastMessageAt = Date.now();
-      const es = new EventSource("/api/stream");
+      const es = new EventSource(notify ? "/api/stream?notify=1" : "/api/stream");
       source = es;
       es.addEventListener("snapshot", (e) => {
         setSnapshot(JSON.parse((e as MessageEvent<string>).data) as Snapshot);
+        alive();
+      });
+      es.addEventListener("notification", (e) => {
+        onNotification.current(JSON.parse((e as MessageEvent<string>).data) as NotificationEvent);
         alive();
       });
       es.addEventListener("ping", alive);
@@ -90,7 +98,8 @@ export function useSnapshot() {
       clearInterval(watchdog);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+    // Granting permission changes what the server routes to this page: reconnect to say so.
+  }, [notify]);
 
   return { snapshot, connection };
 }
