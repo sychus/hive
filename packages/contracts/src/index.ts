@@ -203,7 +203,7 @@ export interface PlanLimits {
    * record for. Null when no record carries a cost. There is no dollar cap in the status line,
    * so "remaining" is deliberately not computed.
    */
-  spend: { totalUsd: number; sessions: number } | null;
+  spend: { totalUsd: number; sessions: number; /** ISO time of the oldest record counted. */ since: string } | null;
   updatedAt: string | null;
 }
 

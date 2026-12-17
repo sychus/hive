@@ -116,7 +116,7 @@ describe("plan limits", () => {
   it("sums every session's cost into one global total", () => {
     const at = (t: number, cost: number | null) => parseStatuslineRecord({ at: t, session_id: `s${t}`, cost_usd: cost }, nowSec)!;
     const merged = mergeLimits([at(1_500, 4), at(3_000, 6.5), at(4_000, null)]);
-    expect(merged.spend).toEqual({ totalUsd: 10.5, sessions: 2 });
+    expect(merged.spend).toEqual({ totalUsd: 10.5, sessions: 2, since: new Date(1_500 * 1000).toISOString() });
   });
 
   it("has no spend when no record carries a cost", () => {

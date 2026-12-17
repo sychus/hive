@@ -46,7 +46,11 @@ export function parseStatuslineRecord(raw: unknown, nowSec: number): StatuslineR
 function totalSpend(records: StatuslineRecord[]): PlanLimits["spend"] {
   const priced = records.filter((r) => r.costUsd !== null);
   if (priced.length === 0) return null;
-  return { totalUsd: priced.reduce((sum, r) => sum + (r.costUsd ?? 0), 0), sessions: priced.length };
+  return {
+    totalUsd: priced.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
+    sessions: priced.length,
+    since: new Date(Math.min(...priced.map((r) => r.at)) * 1000).toISOString(),
+  };
 }
 
 export function mergeLimits(records: StatuslineRecord[]): PlanLimits {

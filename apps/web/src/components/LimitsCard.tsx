@@ -74,7 +74,9 @@ export function LimitsCard({ limits, integrations, now }: LimitsCardProps) {
             >
               <div className="flex flex-col">
                 <span className="text-[13px] font-medium">API-equivalent cost</span>
-                <span className="text-[11px] text-zinc-400">across {limits.spend.sessions} sessions</span>
+                <span className="text-[11px] text-zinc-400">
+                  all {limits.spend.sessions} sessions since {new Date(limits.spend.since).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                </span>
               </div>
               <span className="text-lg font-semibold text-violet-300">{usd(limits.spend.totalUsd)}</span>
             </div>

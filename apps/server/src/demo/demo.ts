@@ -357,7 +357,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     limits: {
       fiveHour: { usedPercentage: Math.min(99, 62 + tick * 0.05), resetsAt: Math.round(now / 1000) + 108 * 60 },
       sevenDay: { usedPercentage: 41, resetsAt: Math.round(now / 1000) + 4 * 24 * 3600 },
-      spend: { totalUsd: 1712.86, sessions: 41 },
+      spend: { totalUsd: 1712.86, sessions: 41, since: ago(now, 13 * 24 * 60) },
       updatedAt: ago(now, 0),
     },
     integrations: { hooks: true, statusline: true, terminal: false, terminalPersistent: false },
