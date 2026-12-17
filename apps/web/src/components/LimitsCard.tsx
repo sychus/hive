@@ -1,7 +1,7 @@
 import type { Integrations, LimitWindow, PlanLimits } from "@hive/contracts";
 import { useState } from "react";
 import { refreshLimits } from "../lib/actions";
-import { ago, resetsIn } from "../lib/format";
+import { ago, resetsIn, usd } from "../lib/format";
 
 function barColor(pct: number) {
   if (pct >= 90) return "bg-red-400";
@@ -14,8 +14,6 @@ function textColor(pct: number) {
   if (pct >= 70) return "text-amber-300";
   return "text-violet-300";
 }
-
-const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /** The window's reset time passed (or there is none): what the card shows is stale. */
 const isStale = (w: LimitWindow | null, now: number) => !w || w.resetsAt * 1000 <= now;
@@ -70,12 +68,12 @@ export function LimitsCard({ limits, integrations, now }: LimitsCardProps) {
           <Window label="5-hour session" w={limits.fiveHour} now={now} />
           <Window label="Weekly" w={limits.sevenDay} now={now} />
           {limits.spend ? (
-            <div className="flex items-baseline justify-between border-t border-white/8 pt-2.5 text-[13px]">
-              <span className="font-medium">Total spent</span>
-              <span className="text-right">
-                <span className="text-lg font-semibold text-violet-300">{usd(limits.spend.totalUsd)}</span>
-                <span className="ml-1.5 text-[11px] text-zinc-400">{limits.spend.sessions} sessions</span>
-              </span>
+            <div className="flex items-end justify-between border-t border-white/8 pt-2.5">
+              <div className="flex flex-col">
+                <span className="text-[13px] font-medium">Total spent</span>
+                <span className="text-[11px] text-zinc-400">across {limits.spend.sessions} sessions</span>
+              </div>
+              <span className="text-lg font-semibold text-violet-300">{usd(limits.spend.totalUsd)}</span>
             </div>
           ) : null}
           {canRefresh ? (
