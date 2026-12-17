@@ -2,7 +2,7 @@ import type { Snapshot } from "@hive/contracts";
 import type { Connection } from "../hooks/useSnapshot";
 import { cn } from "../lib/cn";
 import { compact, totalTokens, usd } from "../lib/format";
-import { needsYou, runningAgents } from "../lib/status";
+import { needsYou, onlineCost, runningAgents } from "../lib/status";
 
 export const VIEW = { SESSIONS: "sessions", TERMINAL: "terminal" } as const;
 export type View = (typeof VIEW)[keyof typeof VIEW];
@@ -21,8 +21,7 @@ export function TopBar({ snapshot, connection, view, onView, onEnableNotificatio
   const waiting = online.filter(needsYou).length;
   const agents = online.reduce((n, s) => n + runningAgents(s), 0);
   const tokens = online.reduce((n, s) => n + totalTokens(s.usage), 0);
-  const cost = online.reduce((n, s) => n + s.costUsd, 0);
-  const costPartial = online.some((s) => s.costPartial);
+  const { usd: cost, partial: costPartial } = onlineCost(snapshot?.sessions ?? []);
   const five = snapshot?.limits.fiveHour;
   const week = snapshot?.limits.sevenDay;
 

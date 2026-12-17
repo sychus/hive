@@ -92,3 +92,9 @@ export function permissionStyle(mode: string | null): PermissionStyle {
 
 export const needsYou = (s: SessionView) => ACTIVITY_STYLE[s.activity].needsYou;
 export const runningAgents = (s: SessionView) => s.agents.filter((a) => a.state === "running").length;
+
+/** API-equivalent cost of the sessions running right now: what the top bar and the limits card both show. */
+export function onlineCost(sessions: SessionView[]): { usd: number; partial: boolean; count: number } {
+  const online = sessions.filter((s) => s.online);
+  return { usd: online.reduce((n, s) => n + s.costUsd, 0), partial: online.some((s) => s.costPartial), count: online.length };
+}

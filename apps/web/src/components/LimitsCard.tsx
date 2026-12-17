@@ -1,7 +1,8 @@
-import type { Integrations, LimitWindow, PlanLimits } from "@hive/contracts";
+import type { Integrations, LimitWindow, PlanLimits, SessionView } from "@hive/contracts";
 import { useState } from "react";
 import { refreshLimits } from "../lib/actions";
 import { ago, resetsIn, usd } from "../lib/format";
+import { onlineCost } from "../lib/status";
 
 function barColor(pct: number) {
   if (pct >= 90) return "bg-red-400";
@@ -44,11 +45,13 @@ function Window({ label, w, now }: { label: string; w: LimitWindow | null; now: 
 
 interface LimitsCardProps {
   limits: PlanLimits;
+  sessions: SessionView[];
   integrations: Integrations;
   now: number;
 }
 
-export function LimitsCard({ limits, integrations, now }: LimitsCardProps) {
+export function LimitsCard({ limits, sessions, integrations, now }: LimitsCardProps) {
+  const cost = onlineCost(sessions);
   const [refreshing, setRefreshing] = useState(false);
   const canRefresh = integrations.statusline && (isStale(limits.fiveHour, now) || isStale(limits.sevenDay, now));
   const refresh = async () => {
@@ -67,18 +70,19 @@ export function LimitsCard({ limits, integrations, now }: LimitsCardProps) {
         <>
           <Window label="5-hour session" w={limits.fiveHour} now={now} />
           <Window label="Weekly" w={limits.sevenDay} now={now} />
-          {limits.spend ? (
+          {cost.count > 0 ? (
             <div
               className="flex items-end justify-between border-t border-white/8 pt-2.5"
-              title="Claude Code's estimate at API list prices, summed over every session Hive tracks. Not what a subscription plan bills."
+              title="Claude Code's estimate at API list prices for the sessions running now. Not what a subscription plan bills."
             >
               <div className="flex flex-col">
                 <span className="text-[13px] font-medium">API-equivalent cost</span>
-                <span className="text-[11px] text-zinc-400">
-                  all {limits.spend.sessions} sessions since {new Date(limits.spend.since).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                </span>
+                <span className="text-[11px] text-zinc-400">{cost.count} active {cost.count === 1 ? "session" : "sessions"}</span>
               </div>
-              <span className="text-lg font-semibold text-violet-300">{usd(limits.spend.totalUsd)}</span>
+              <span className="text-lg font-semibold text-violet-300">
+                {usd(cost.usd)}
+                {cost.partial ? "+" : ""}
+              </span>
             </div>
           ) : null}
           {canRefresh ? (

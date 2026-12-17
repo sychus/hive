@@ -198,12 +198,6 @@ export interface LimitWindow {
 export interface PlanLimits {
   fiveHour: LimitWindow | null;
   sevenDay: LimitWindow | null;
-  /**
-   * Global spend: the sum of Claude Code's own cost for every session Hive has a status line
-   * record for. Null when no record carries a cost. There is no dollar cap in the status line,
-   * so "remaining" is deliberately not computed.
-   */
-  spend: { totalUsd: number; sessions: number; /** ISO time of the oldest record counted. */ since: string } | null;
   updatedAt: string | null;
 }
 

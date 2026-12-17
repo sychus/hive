@@ -124,7 +124,7 @@ export function SessionList({ sessions, selectedId, onSelect, onDelete, filter, 
 
   return (
     <aside aria-label="Sessions" className="flex w-[310px] flex-none flex-col gap-3.5 overflow-y-auto border-r border-line px-3 py-4">
-      <LimitsCard limits={limits} integrations={integrations} now={now} />
+      <LimitsCard limits={limits} sessions={sessions} integrations={integrations} now={now} />
 
       <div className="mx-1 grid grid-cols-4 gap-1.5">
         {summary.map((m) => (
