@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { allowedOrigins } from "../src/actions/guard.ts";
-import { onlyShellsInForeground, planDelete } from "../src/actions/delete.ts";
+import { onlyShellsInForeground, parsePsProcess, planDelete } from "../src/actions/delete.ts";
 import { HiddenStore } from "../src/actions/store.ts";
 import { createApp, type Actions } from "../src/http/app.ts";
 import type { LiveSession } from "../src/sessions/registry.ts";
@@ -90,5 +90,25 @@ describe("delete route", () => {
     const res = await app.request(post({ origin: "http://127.0.0.1:5173" }));
     expect(await res.json()).toEqual({ ok: true, deleted: { action: "SIGTERM", tab: "closed" } });
     expect(deleteSession).toHaveBeenCalledWith(SID, "reviewer");
+  });
+});
+
+describe("parsePsProcess", () => {
+  it("reads a plain command and its tty", () => {
+    expect(parsePsProcess("/usr/local/bin/claude ttys003")).toEqual({ processName: "claude", tty: "ttys003" });
+  });
+
+  it("keeps a path with spaces whole: the Claude desktop app runs from 'Application Support'", () => {
+    const line = "/Users/sychus/Library/Application Support/Claude/claude-code/2.1.347/abc/claude.app/Contents/MacOS/claude ??";
+    expect(parsePsProcess(line)).toEqual({ processName: "claude", tty: "??" });
+  });
+
+  it("a name that merely ends like claude is still not claude", () => {
+    expect(parsePsProcess("/Users/x/Application Support/tool ttys001").processName).toBe("tool");
+  });
+
+  it("returns nulls when the process is gone (ps prints nothing)", () => {
+    expect(parsePsProcess("")).toEqual({ processName: null, tty: null });
+    expect(parsePsProcess(null)).toEqual({ processName: null, tty: null });
   });
 });

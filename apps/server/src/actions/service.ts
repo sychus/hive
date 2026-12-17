@@ -5,7 +5,7 @@ import type { DialogState } from "../events/attention.ts";
 import { run } from "../shared/exec.ts";
 import { readSessions } from "../sessions/registry.ts";
 import type { TerminalAdapter } from "./iterm.ts";
-import { onlyShellsInForeground, planDelete } from "./delete.ts";
+import { onlyShellsInForeground, parsePsProcess, planDelete } from "./delete.ts";
 import { parseProcessFacts, preflightSend } from "./preflight.ts";
 import { sanitizeMessage } from "./sanitize.ts";
 import { AckStore, HiddenStore, TicketStore, WatchStore, audit } from "./store.ts";
@@ -114,8 +114,7 @@ export class ActionService {
   async deleteSession(sessionId: string, confirmName: unknown): Promise<ActionResult> {
     const session = (await readSessions(config.paths.sessionsDir)).find((s) => s.sessionId === sessionId);
     const ps = session ? await run("ps", ["-o", "comm=,tty=", "-p", String(session.pid)], { LC_ALL: "C" }) : null;
-    const [comm, tty] = (ps ?? "").trim().split(/\s+/);
-    const processName = comm ? (comm.split("/").at(-1) ?? null) : null;
+    const { processName, tty } = parsePsProcess(ps);
     const plan = planDelete(session, confirmName, processName);
 
     if (plan.kind === "refuse") {

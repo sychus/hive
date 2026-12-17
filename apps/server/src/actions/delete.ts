@@ -18,6 +18,20 @@ export function planDelete(session: LiveSession | undefined, confirmName: unknow
   return { kind: "kill", pid: session.pid };
 }
 
+/**
+ * Pure: parses `ps -o comm=,tty= -p <pid>`. The tty is the LAST token and never contains spaces;
+ * everything before it is the executable path, which may: the Claude desktop app runs claude from
+ * ".../Application Support/Claude/...". Splitting on every space used to cut that path at the first
+ * gap, read the name "Application" and refuse to delete a perfectly valid claude session.
+ */
+export function parsePsProcess(psOutput: string | null): { processName: string | null; tty: string | null } {
+  const line = (psOutput ?? "").trim();
+  const gap = line.search(/\s\S+$/);
+  if (!line || gap === -1) return { processName: null, tty: null };
+  const comm = line.slice(0, gap).trim();
+  return { processName: comm.split("/").at(-1) || null, tty: line.slice(gap).trim() };
+}
+
 const SHELLS = new Set(["zsh", "-zsh", "bash", "-bash", "fish", "-fish", "sh", "-sh", "login", "tmux"]);
 
 /**
