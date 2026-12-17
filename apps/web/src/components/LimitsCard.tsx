@@ -68,9 +68,12 @@ export function LimitsCard({ limits, integrations, now }: LimitsCardProps) {
           <Window label="5-hour session" w={limits.fiveHour} now={now} />
           <Window label="Weekly" w={limits.sevenDay} now={now} />
           {limits.spend ? (
-            <div className="flex items-end justify-between border-t border-white/8 pt-2.5">
+            <div
+              className="flex items-end justify-between border-t border-white/8 pt-2.5"
+              title="Claude Code's estimate at API list prices, summed over every session Hive tracks. Not what a subscription plan bills."
+            >
               <div className="flex flex-col">
-                <span className="text-[13px] font-medium">Total spent</span>
+                <span className="text-[13px] font-medium">API-equivalent cost</span>
                 <span className="text-[11px] text-zinc-400">across {limits.spend.sessions} sessions</span>
               </div>
               <span className="text-lg font-semibold text-violet-300">{usd(limits.spend.totalUsd)}</span>
