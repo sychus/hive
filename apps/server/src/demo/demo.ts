@@ -357,6 +357,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     limits: {
       fiveHour: { usedPercentage: Math.min(99, 62 + tick * 0.05), resetsAt: Math.round(now / 1000) + 108 * 60 },
       sevenDay: { usedPercentage: 41, resetsAt: Math.round(now / 1000) + 4 * 24 * 3600 },
+      spend: { totalUsd: 1712.86, sessions: 41 },
       updatedAt: ago(now, 0),
     },
     integrations: { hooks: true, statusline: true, terminal: false, terminalPersistent: false },
@@ -401,6 +402,9 @@ export class DemoSource {
   async build(): Promise<Snapshot> {
     return this.last;
   }
+
+  /** Nothing to re-read in demo mode: the snapshot is synthetic. */
+  refreshSoon(): void {}
 
   subscribe(listener: (s: Snapshot) => void): () => void {
     this.listeners.add(listener);

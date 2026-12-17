@@ -1,4 +1,6 @@
 import type { Integrations, LimitWindow, PlanLimits } from "@hive/contracts";
+import { useState } from "react";
+import { refreshLimits } from "../lib/actions";
 import { ago, resetsIn } from "../lib/format";
 
 function barColor(pct: number) {
@@ -12,6 +14,11 @@ function textColor(pct: number) {
   if (pct >= 70) return "text-amber-300";
   return "text-violet-300";
 }
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
+/** The window's reset time passed (or there is none): what the card shows is stale. */
+const isStale = (w: LimitWindow | null, now: number) => !w || w.resetsAt * 1000 <= now;
 
 function Window({ label, w, now }: { label: string; w: LimitWindow | null; now: number }) {
   if (!w) {
@@ -44,6 +51,14 @@ interface LimitsCardProps {
 }
 
 export function LimitsCard({ limits, integrations, now }: LimitsCardProps) {
+  const [refreshing, setRefreshing] = useState(false);
+  const canRefresh = integrations.statusline && (isStale(limits.fiveHour, now) || isStale(limits.sevenDay, now));
+  const refresh = async () => {
+    setRefreshing(true);
+    await refreshLimits();
+    // The fresh snapshot arrives through the stream; give it a beat before re-enabling.
+    setTimeout(() => setRefreshing(false), 1_500);
+  };
   return (
     <section aria-label="Plan limits" className="mx-1 flex flex-col gap-3 rounded-[14px] border border-violet-500/30 bg-gradient-to-b from-violet-500/10 to-violet-500/2 p-3.5">
       <div className="flex items-baseline justify-between">
@@ -54,6 +69,25 @@ export function LimitsCard({ limits, integrations, now }: LimitsCardProps) {
         <>
           <Window label="5-hour session" w={limits.fiveHour} now={now} />
           <Window label="Weekly" w={limits.sevenDay} now={now} />
+          {limits.spend ? (
+            <div className="flex items-baseline justify-between border-t border-white/8 pt-2.5 text-[13px]">
+              <span className="font-medium">Total spent</span>
+              <span className="text-right">
+                <span className="text-lg font-semibold text-violet-300">{usd(limits.spend.totalUsd)}</span>
+                <span className="ml-1.5 text-[11px] text-zinc-400">{limits.spend.sessions} sessions</span>
+              </span>
+            </div>
+          ) : null}
+          {canRefresh ? (
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+              className="rounded-lg border border-violet-400/40 bg-violet-500/15 px-2.5 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
+            >
+              {refreshing ? "Refreshing…" : "Window reset · refresh limits"}
+            </button>
+          ) : null}
         </>
       ) : (
         <p className="text-xs leading-relaxed text-zinc-400">

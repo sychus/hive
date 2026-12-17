@@ -32,7 +32,7 @@ export function isAllowedHost(host: string | undefined, port: number): boolean {
   return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
 }
 
-type SnapshotSource = Pick<SnapshotService, "current" | "build" | "subscribe">;
+type SnapshotSource = Pick<SnapshotService, "current" | "build" | "subscribe" | "refreshSoon">;
 
 export function createApp(
   service: SnapshotSource,
@@ -128,6 +128,13 @@ export function createApp(
     const id = c.req.param("id");
     if (!SESSION_ID.test(id)) return c.json({ ok: false, code: REASON.INVALID_SESSION } satisfies ActionResponse, 400);
     return respond(await actions.markReviewed(id));
+  });
+
+  // Re-reads the status line files now instead of waiting for the next tick; the new snapshot
+  // reaches the page through the stream.
+  app.post("/api/limits/refresh", (c) => {
+    service.refreshSoon();
+    return c.json({ ok: true });
   });
 
   app.get("/api/health", (c) => c.json({ ok: true }));

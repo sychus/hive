@@ -62,3 +62,5 @@ export async function closeTerminalTab(id: string): Promise<boolean> {
     return false;
   }
 }
+
+export const refreshLimits = () => post("/api/limits/refresh", {});

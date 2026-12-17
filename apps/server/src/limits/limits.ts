@@ -42,6 +42,13 @@ export function parseStatuslineRecord(raw: unknown, nowSec: number): StatuslineR
   };
 }
 
+/** Global spend: every session's final cost, summed. No window boundaries involved, so no guessing. */
+function totalSpend(records: StatuslineRecord[]): PlanLimits["spend"] {
+  const priced = records.filter((r) => r.costUsd !== null);
+  if (priced.length === 0) return null;
+  return { totalUsd: priced.reduce((sum, r) => sum + (r.costUsd ?? 0), 0), sessions: priced.length };
+}
+
 export function mergeLimits(records: StatuslineRecord[]): PlanLimits {
   const sorted = [...records].sort((a, b) => b.at - a.at);
   const fiveHour = sorted.find((r) => r.fiveHour)?.fiveHour ?? null;
@@ -50,6 +57,7 @@ export function mergeLimits(records: StatuslineRecord[]): PlanLimits {
   return {
     fiveHour,
     sevenDay,
+    spend: totalSpend(records),
     updatedAt: newestWithData ? new Date(newestWithData.at * 1000).toISOString() : null,
   };
 }
