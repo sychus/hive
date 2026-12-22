@@ -13,12 +13,14 @@
   --color-brand: var(--color-violet-500);
   --color-working: var(--color-sky-400);
   --color-attention: var(--color-amber-400);
+  --color-critical: var(--color-red-400);
   --color-done: var(--color-emerald-400);
   --color-remote: var(--color-sky-300);
   --color-offline: var(--color-zinc-600);
 
   --animate-ring-working: ring-working 1.8s infinite;
   --animate-ring-attention: ring-attention 1.3s infinite;
+  --animate-ring-critical: ring-critical 1.3s infinite;
   --animate-blink: blink 1.2s infinite;
 
   @keyframes ring-working {
@@ -30,6 +32,11 @@
     0% { box-shadow: 0 0 0 0 oklch(0.828 0.189 84.429 / 0.6); }
     70% { box-shadow: 0 0 0 9px oklch(0.828 0.189 84.429 / 0); }
     100% { box-shadow: 0 0 0 0 oklch(0.828 0.189 84.429 / 0); }
+  }
+  @keyframes ring-critical {
+    0% { box-shadow: 0 0 0 0 oklch(0.704 0.191 22.216 / 0.6); }
+    70% { box-shadow: 0 0 0 9px oklch(0.704 0.191 22.216 / 0); }
+    100% { box-shadow: 0 0 0 0 oklch(0.704 0.191 22.216 / 0); }
   }
   @keyframes blink {
     0%, 80%, 100% { opacity: 0.2; }

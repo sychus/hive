@@ -8,6 +8,8 @@ interface ActivityStyle {
   text: string;
   chip: string;
   needsYou: boolean;
+  /** Blocked until you decide: red, and listed before the rest of "Need you". */
+  critical?: boolean;
 }
 
 export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
@@ -30,18 +32,20 @@ export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
   [ACTIVITY.WAITING_PERMISSION]: {
     label: "Needs your approval",
     detail: "Waiting for your approval",
-    dot: "bg-attention animate-ring-attention",
-    text: "text-amber-300",
-    chip: "bg-amber-400/12 text-amber-300",
+    dot: "bg-critical animate-ring-critical",
+    text: "text-red-300",
+    chip: "bg-red-400/12 text-red-300",
     needsYou: true,
+    critical: true,
   },
   [ACTIVITY.WAITING_INPUT]: {
     label: "Waiting for your answer",
     detail: "Waiting for your answer",
-    dot: "bg-attention animate-ring-attention",
-    text: "text-amber-300",
-    chip: "bg-amber-400/12 text-amber-300",
+    dot: "bg-critical animate-ring-critical",
+    text: "text-red-300",
+    chip: "bg-red-400/12 text-red-300",
     needsYou: true,
+    critical: true,
   },
   // Busy with nothing written for a while: possibly hung, so it is worth a look like a prompt.
   [ACTIVITY.STALLED]: {
@@ -52,14 +56,14 @@ export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
     chip: "bg-orange-400/12 text-orange-300",
     needsYou: true,
   },
-  // A finished turn is a state, not a pending decision: it stays out of the "waiting on you" queue.
+  // Claude stopped and the next move is yours, until you reply or mark it as reviewed.
   [ACTIVITY.FINISHED]: {
-    label: "Finished its turn",
-    detail: "Finished its turn",
-    dot: "bg-done",
-    text: "text-emerald-300",
-    chip: "bg-emerald-400/12 text-emerald-300",
-    needsYou: false,
+    label: "Needs your feedback",
+    detail: "Finished its turn · waiting for your feedback",
+    dot: "bg-attention animate-ring-attention",
+    text: "text-amber-300",
+    chip: "bg-amber-400/12 text-amber-300",
+    needsYou: true,
   },
   [ACTIVITY.OFFLINE]: {
     label: "Closed",
@@ -91,6 +95,7 @@ export function permissionStyle(mode: string | null): PermissionStyle {
 }
 
 export const needsYou = (s: SessionView) => ACTIVITY_STYLE[s.activity].needsYou;
+export const isCritical = (s: SessionView) => ACTIVITY_STYLE[s.activity].critical === true;
 export const runningAgents = (s: SessionView) => s.agents.filter((a) => a.state === "running").length;
 
 /** API-equivalent cost of the sessions running right now: what the top bar and the limits card both show. */

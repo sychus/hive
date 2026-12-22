@@ -3,7 +3,7 @@ import type { Integrations, PlanLimits, SessionView } from "@hive/contracts";
 import { cn } from "../lib/cn";
 import { ago } from "../lib/format";
 import { projectLabel } from "../lib/project";
-import { ACTIVITY_STYLE, needsYou, permissionStyle } from "../lib/status";
+import { ACTIVITY_STYLE, isCritical, needsYou, permissionStyle } from "../lib/status";
 import { TrashIcon } from "./DeleteSessionDialog";
 import { LimitsCard } from "./LimitsCard";
 import { NotifyToggle } from "./NotifyToggle";
@@ -107,12 +107,13 @@ export function SessionList({ sessions, selectedId, onSelect, onDelete, filter, 
   const visible = sessions.filter(
     (s) => filter === FILTER.ALL || (filter === FILTER.WAITING && needsYou(s)) || (filter === FILTER.WORKING && s.activity === "working"),
   );
-  const waiting = visible.filter(needsYou);
+  const waiting = visible.filter(needsYou).sort((a, b) => Number(isCritical(b)) - Number(isCritical(a)));
+  const anyCritical = online.some(isCritical);
   const rest = visible.filter((s) => !needsYou(s));
 
   const summary = [
     { n: online.length, label: "ONLINE", className: "text-emerald-300" },
-    { n: waitingCount, label: "NEED YOU", className: "text-amber-300" },
+    { n: waitingCount, label: "NEED YOU", className: anyCritical ? "text-red-300" : "text-amber-300" },
     { n: online.filter((s) => s.remote).length, label: "REMOTE", className: "text-sky-300" },
     { n: sessions.length - online.length, label: "OFFLINE", className: "text-zinc-400" },
   ];
@@ -159,7 +160,7 @@ export function SessionList({ sessions, selectedId, onSelect, onDelete, filter, 
         ))}
       </div>
 
-      {waiting.length > 0 ? <div className="px-2 text-[11px] font-semibold tracking-wider text-attention">NEED YOU</div> : null}
+      {waiting.length > 0 ? <div className={cn("px-2 text-[11px] font-semibold tracking-wider", anyCritical ? "text-critical" : "text-attention")}>NEED YOU</div> : null}
       <div className="flex flex-col gap-1">
         {waiting.map((s) => (
           <SessionRow key={s.sessionId} s={s} selected={s.sessionId === selectedId} onSelect={() => onSelect(s.sessionId)} onDelete={() => onDelete(s)} now={now} />

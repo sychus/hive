@@ -26,15 +26,15 @@ export function ApprovalCard({ sessionId, request, now }: { sessionId: string; r
   return (
     <section
       aria-label={`Permission request: ${request.toolName}`}
-      className="flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-400/10 to-amber-400/3 px-5 py-4.5"
+      className="flex flex-col gap-3 rounded-2xl border border-red-400/40 bg-gradient-to-b from-red-400/10 to-red-400/3 px-5 py-4.5"
     >
       <div className="flex items-center gap-2.5">
-        <span className="size-[9px] animate-ring-attention rounded-full bg-attention" />
-        <span className="text-xs font-semibold tracking-wider text-attention">NEEDS YOUR APPROVAL</span>
-        <span className="ml-auto font-mono text-[11px] text-amber-200/60">{ago(request.at, now)}</span>
+        <span className="size-[9px] animate-ring-critical rounded-full bg-critical" />
+        <span className="text-xs font-semibold tracking-wider text-critical">NEEDS YOUR APPROVAL</span>
+        <span className="ml-auto font-mono text-[11px] text-red-200/60">{ago(request.at, now)}</span>
       </div>
       <div className="text-[17px] font-semibold tracking-tight">Wants to use {request.toolName}</div>
-      <pre className="max-h-48 overflow-auto rounded-[10px] border border-white/8 bg-zinc-950 px-3 py-2.5 font-mono text-[13px] whitespace-pre-wrap text-amber-200">
+      <pre className="max-h-48 overflow-auto rounded-[10px] border border-white/8 bg-zinc-950 px-3 py-2.5 font-mono text-[13px] whitespace-pre-wrap text-red-200">
         {request.headline}
       </pre>
       <details className="text-xs text-zinc-400">

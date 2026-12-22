@@ -49,12 +49,12 @@ export function QuestionCard({ sessionId, request, now }: { sessionId: string; r
   return (
     <section
       aria-label={questions.length === 1 ? "Question from Claude" : `${questions.length} questions from Claude`}
-      className="flex flex-col gap-4 rounded-2xl border border-sky-400/40 bg-gradient-to-b from-sky-400/10 to-sky-400/3 px-5 py-4.5"
+      className="flex flex-col gap-4 rounded-2xl border border-red-400/40 bg-gradient-to-b from-red-400/10 to-red-400/3 px-5 py-4.5"
     >
       <div className="flex items-center gap-2.5">
-        <span className="size-[9px] animate-ring-attention rounded-full bg-sky-300" />
-        <span className="text-xs font-semibold tracking-wider text-sky-300">WAITING FOR YOUR ANSWER</span>
-        <span className="ml-auto font-mono text-[11px] text-sky-200/60">{ago(request.at, now)}</span>
+        <span className="size-[9px] animate-ring-critical rounded-full bg-red-300" />
+        <span className="text-xs font-semibold tracking-wider text-red-300">WAITING FOR YOUR ANSWER</span>
+        <span className="ml-auto font-mono text-[11px] text-red-200/60">{ago(request.at, now)}</span>
       </div>
 
       {questions.map((q, qi) => (

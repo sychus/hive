@@ -2,7 +2,7 @@ import type { Snapshot } from "@hive/contracts";
 import type { Connection } from "../hooks/useSnapshot";
 import { cn } from "../lib/cn";
 import { compact, totalTokens, usd } from "../lib/format";
-import { needsYou, onlineCost, runningAgents } from "../lib/status";
+import { isCritical, needsYou, onlineCost, runningAgents } from "../lib/status";
 
 export const VIEW = { SESSIONS: "sessions", TERMINAL: "terminal" } as const;
 export type View = (typeof VIEW)[keyof typeof VIEW];
@@ -19,6 +19,7 @@ interface TopBarProps {
 export function TopBar({ snapshot, connection, view, onView, onEnableNotifications }: TopBarProps) {
   const online = snapshot?.sessions.filter((s) => s.online) ?? [];
   const waiting = online.filter(needsYou).length;
+  const anyCritical = online.some(isCritical);
   const agents = online.reduce((n, s) => n + runningAgents(s), 0);
   const tokens = online.reduce((n, s) => n + totalTokens(s.usage), 0);
   const { usd: cost, partial: costPartial } = onlineCost(snapshot?.sessions ?? []);
@@ -58,7 +59,7 @@ export function TopBar({ snapshot, connection, view, onView, onEnableNotificatio
           >
             {t.label}
             {t.badge ? (
-              <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-attention px-1.5 text-[11px] font-bold text-amber-950">
+              <span className={cn("inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold", anyCritical ? "bg-critical text-red-950" : "bg-attention text-amber-950")}>
                 {t.badge}
               </span>
             ) : null}

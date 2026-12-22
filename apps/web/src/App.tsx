@@ -9,7 +9,7 @@ import { TopBar, VIEW, type View } from "./components/TopBar";
 import { useDesktopNotifications } from "./hooks/useDesktopNotifications";
 import { useNow, useSnapshot } from "./hooks/useSnapshot";
 import { showDesktopNotification } from "./lib/desktopNotify";
-import { needsYou } from "./lib/status";
+import { isCritical, needsYou } from "./lib/status";
 
 /** Container: owns data and UI state; every component below it only renders props. */
 export function App() {
@@ -34,7 +34,7 @@ export function App() {
 
   const sessions = snapshot?.sessions ?? [];
   // Default selection: whoever is waiting on you, else the first live session.
-  const fallback = sessions.find(needsYou) ?? sessions.find((s) => s.online) ?? sessions[0];
+  const fallback = sessions.find(isCritical) ?? sessions.find(needsYou) ?? sessions.find((s) => s.online) ?? sessions[0];
   const selected = sessions.find((s) => s.sessionId === selectedId) ?? fallback ?? null;
 
   return (

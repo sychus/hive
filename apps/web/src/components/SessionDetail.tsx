@@ -62,7 +62,7 @@ function toolsText(m: ThreadMessage): string {
   return `Used ${total} ${total === 1 ? "tool" : "tools"}: ${list}`;
 }
 
-/** Option (a): a finished turn is a soft state with a "reviewed" button, never in the amber queue. */
+/** A finished turn waits for your feedback: reply, or dismiss it with "reviewed". */
 function FinishedBanner({ s, now }: { s: SessionView; now: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +73,9 @@ function FinishedBanner({ s, now }: { s: SessionView; now: number }) {
     setError(res.ok ? null : reasonText(res.code));
   };
   return (
-    <section aria-label="Finished turn" className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/6 px-4 py-3">
-      <span className="size-2 rounded-full bg-done" />
-      <div className="flex-[1_1_220px] text-[13px] text-emerald-200">
+    <section aria-label="Finished turn" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/6 px-4 py-3">
+      <span className="size-2 rounded-full bg-attention" />
+      <div className="flex-[1_1_220px] text-[13px] text-amber-200">
         Finished its turn {s.attention ? ago(s.attention.at, now) : ""}.
         {error ? <span className="ml-2 text-red-300">{error}</span> : null}
       </div>
@@ -83,7 +83,7 @@ function FinishedBanner({ s, now }: { s: SessionView; now: number }) {
         type="button"
         onClick={() => void review()}
         disabled={busy}
-        className="min-h-9 rounded-[10px] border border-emerald-400/30 px-3.5 text-[13px] font-medium text-emerald-200 hover:bg-emerald-400/10 disabled:opacity-50"
+        className="min-h-9 rounded-[10px] border border-amber-400/30 px-3.5 text-[13px] font-medium text-amber-200 hover:bg-amber-400/10 disabled:opacity-50"
       >
         {busy ? "Marking…" : "Mark as reviewed"}
       </button>
@@ -161,15 +161,15 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
           )}
 
           {s.approvals.length === 0 && s.attention && attention && s.attention.kind !== "finished" ? (
-            <section aria-label="Pending decision" className="mt-1 flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-400/10 to-amber-400/3 px-5 py-4.5">
+            <section aria-label="Pending decision" className="mt-1 flex flex-col gap-3 rounded-2xl border border-red-400/40 bg-gradient-to-b from-red-400/10 to-red-400/3 px-5 py-4.5">
               <div className="flex items-center gap-2.5">
-                <span className="size-[9px] animate-ring-attention rounded-full bg-attention" />
-                <span className="text-xs font-semibold tracking-wider text-attention">{attention.tag}</span>
-                <span className="ml-auto font-mono text-[11px] text-amber-200/60">{ago(s.attention.at, now)}</span>
+                <span className="size-[9px] animate-ring-critical rounded-full bg-critical" />
+                <span className="text-xs font-semibold tracking-wider text-critical">{attention.tag}</span>
+                <span className="ml-auto font-mono text-[11px] text-red-200/60">{ago(s.attention.at, now)}</span>
               </div>
               <div className="text-[17px] font-semibold tracking-tight">{attention.title}</div>
               {s.attention.message ? (
-                <div className="rounded-[10px] border border-white/8 bg-zinc-950 px-3 py-2.5 font-mono text-[13px] text-amber-200">{s.attention.message}</div>
+                <div className="rounded-[10px] border border-white/8 bg-zinc-950 px-3 py-2.5 font-mono text-[13px] text-red-200">{s.attention.message}</div>
               ) : null}
               <div className="text-[13px] leading-relaxed text-zinc-300">
                 {s.attention.kind === "permission"
