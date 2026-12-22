@@ -8,6 +8,7 @@ import { readAgents } from "../agents/tracker.ts";
 import { HOOK_MARKER, TEE_MARKER, config } from "../config.ts";
 import { activityFor, deriveAttention, dialogState, type ActivityOf, type DialogState } from "../events/attention.ts";
 import { dialogBlock } from "../actions/preflight.ts";
+import { asksForReply, lastReply } from "../events/asks.ts";
 import { EventStore } from "../events/store.ts";
 import { gitInfo } from "../git/git.ts";
 import { mergeLimits, readStatuslineRecords } from "../limits/limits.ts";
@@ -104,13 +105,10 @@ export class SnapshotService {
   /** Previous snapshot's sessions, to notify on transitions only (never on the first build). */
   private previous: Map<string, SessionView> | null = null;
 
-  private async notifyTransitions(snap: Snapshot): Promise<void> {
+  private notifyTransitions(snap: Snapshot): void {
     const prev = this.previous;
     this.previous = new Map(snap.sessions.map((s) => [s.sessionId, s]));
-    // Sessions deleted from Hive on purpose don't announce that they ended.
-    const hidden = new Set<string>();
-    if (prev) for (const s of prev.values()) if (await this.hidden.isHidden(s.sessionId, s.pid)) hidden.add(s.sessionId);
-    for (const n of transitionNotifications(prev, snap.sessions, (s) => hidden.has(s.sessionId))) routeNotification(n, this.notificationSinks, this.notify);
+    for (const n of transitionNotifications(prev, snap.sessions)) routeNotification(n, this.notificationSinks, this.notify);
   }
 
   /** Re-reads events.jsonl and the transcript now; used by actions that must not trust the cached snapshot. */
@@ -209,6 +207,7 @@ export class SnapshotService {
       online: s.online,
       rawStatus: s.status,
       attention,
+      asksReply: asksForReply(lastReply(summary?.thread ?? []) ?? ""),
       workingAgents: agents.filter((a) => a.state !== AGENT_STATE.DONE && a.lastActivityAt && nowMs - Date.parse(a.lastActivityAt) < config.stallMs).length,
       lastActivityAt,
       nowMs,
@@ -267,7 +266,7 @@ export class SnapshotService {
       const { generatedAt: _ignored, ...comparable } = snap;
       const json = JSON.stringify(comparable);
       this.last = snap;
-      await this.notifyTransitions(snap);
+      this.notifyTransitions(snap);
       if (json !== this.lastJson) {
         this.lastJson = json;
         for (const l of this.listeners) l(snap);

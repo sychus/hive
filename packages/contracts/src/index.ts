@@ -9,6 +9,8 @@ export const ACTIVITY = {
   WAITING_PERMISSION: "waiting_permission",
   WAITING_INPUT: "waiting_input",
   FINISHED: "finished",
+  /** Finished its turn asking for a reply or a confirmation. */
+  NEEDS_REPLY: "needs_reply",
   /** Busy, but nothing written to any transcript for a while: may be hung, worth a look. */
   STALLED: "stalled",
   OFFLINE: "offline",

@@ -47,19 +47,27 @@ export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
     needsYou: true,
     critical: true,
   },
-  // Busy with nothing written for a while: possibly hung, so it is worth a look like a prompt.
+  // Busy with nothing written for a while: possibly hung. Visible, but it isn't asking you anything.
   [ACTIVITY.STALLED]: {
     label: "No progress lately",
     detail: "Busy, but nothing new for 20+ min · check its terminal",
     dot: "bg-orange-400",
     text: "text-orange-300",
     chip: "bg-orange-400/12 text-orange-300",
-    needsYou: true,
+    needsYou: false,
   },
-  // Claude stopped and the next move is yours, until you reply or mark it as reviewed.
   [ACTIVITY.FINISHED]: {
-    label: "Needs your feedback",
-    detail: "Finished its turn · waiting for your feedback",
+    label: "Finished its turn",
+    detail: "Finished its turn",
+    dot: "bg-done",
+    text: "text-emerald-300",
+    chip: "bg-emerald-400/12 text-emerald-300",
+    needsYou: false,
+  },
+  // Claude asked and stopped: yours until you reply or mark it as reviewed.
+  [ACTIVITY.NEEDS_REPLY]: {
+    label: "Needs your reply",
+    detail: "Waiting for your reply or confirmation",
     dot: "bg-attention animate-ring-attention",
     text: "text-amber-300",
     chip: "bg-amber-400/12 text-amber-300",

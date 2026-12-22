@@ -14,7 +14,7 @@ export interface DesktopNotification {
 
 /**
  * Pure: what to tell the human when a watched session moves from `prev` to `next`.
- * Only transitions INTO a state notify, so a session sitting in a state stays quiet.
+ * Only a reply or a confirmation owed by the human notifies, and only on the transition INTO it.
  */
 export function notificationFor(prev: Activity, next: SessionView): DesktopNotification | null {
   if (prev === next.activity) return null;
@@ -25,42 +25,28 @@ export function notificationFor(prev: Activity, next: SessionView): DesktopNotif
       return { sessionId: next.sessionId, title, subtitle: "Needs your approval", message: next.approvals[0]?.headline ?? next.attention?.message ?? where, urgent: true };
     case ACTIVITY.WAITING_INPUT:
       return { sessionId: next.sessionId, title, subtitle: "Waiting for your answer", message: next.attention?.message ?? where, urgent: true };
-    case ACTIVITY.STALLED:
-      return { sessionId: next.sessionId, title, subtitle: "No progress for 20+ min", message: where, urgent: true };
-    case ACTIVITY.FINISHED:
-      return { sessionId: next.sessionId, title, subtitle: "Finished its turn", message: where, urgent: false };
-    case ACTIVITY.OFFLINE:
-      return { sessionId: next.sessionId, title, subtitle: "Session closed", message: where, urgent: false };
+    case ACTIVITY.NEEDS_REPLY:
+      return { sessionId: next.sessionId, title, subtitle: "Needs your reply", message: where, urgent: true };
     default:
       return null;
   }
 }
 
-/** A watched session that vanished (claude exited and its session file is gone). */
-export function endedNotification(prev: SessionView): DesktopNotification {
-  return { sessionId: prev.sessionId, title: `Hive · ${prev.name}`, subtitle: "Session ended", message: prev.git.repoName, urgent: false };
-}
-
 /**
  * Pure: all notifications for one snapshot step. `prev` null means first build: say nothing,
- * so starting the server never replays old states. `hiddenNow` = deleted on purpose from Hive.
+ * so starting the server never replays old states.
  */
 export function transitionNotifications(
   prev: Map<string, SessionView> | null,
   next: SessionView[],
-  hiddenNow: (s: SessionView) => boolean,
 ): DesktopNotification[] {
   if (!prev) return [];
   const out: DesktopNotification[] = [];
-  const nextIds = new Set(next.map((s) => s.sessionId));
   for (const s of next) {
     const before = prev.get(s.sessionId);
     if (!s.notify || !before) continue;
     const n = notificationFor(before.activity, s);
     if (n) out.push(n);
-  }
-  for (const [id, before] of prev) {
-    if (!nextIds.has(id) && before.notify && !hiddenNow(before)) out.push(endedNotification(before));
   }
   return out;
 }

@@ -48,7 +48,7 @@ pnpm demo         # open http://127.0.0.1:5174
 
 ### Answer your agents without switching windows
 
-- **"Need you" first.** Red: blocked on a permission or an answer, listed first with the exact command. Yellow: finished its turn and waiting for your feedback, until you reply or mark it as reviewed.
+- **"Need you" first.** Red: blocked on a permission or an answer, listed first with the exact command. Yellow: it ended its turn asking you for a reply or a confirmation. Nothing else calls you.
 - **Approve or deny** a permission prompt from its card. The terminal shows it too: whoever answers first wins.
 - **Answer questions** Claude asks you (`AskUserQuestion`), single or multiple choice.
 - **Message a session** from the panel, with guards so a message never answers a dialog by accident.
@@ -63,7 +63,7 @@ pnpm demo         # open http://127.0.0.1:5174
 - **Status:** project and branch, working, idle or closed, permission mode, Remote Control.
 - **Ticket** each session is on (`ATS-847`), from your prompts or its branch, or pinned by hand. [Setup](#ticket-tracking)
 - **Subagents:** which are working, which finished, what each costs. Each one's prompts are tracked on their own.
-- **No progress lately:** a busy session with nothing new for 20 minutes joins "Need you".
+- **No progress lately:** a busy session with nothing new for 20 minutes is marked, without calling you.
 - **Usage and cost:** tokens and an API-equivalent estimate, within a few percent of Claude Code's own figure.
 - **Plan limits:** your 5-hour and weekly usage, with reset times.
 

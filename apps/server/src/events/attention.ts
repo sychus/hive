@@ -177,6 +177,8 @@ export interface ActivityFacts {
   /** `status` from the session file: "busy" while the main agent works. */
   rawStatus: string | null;
   attention: Attention | null;
+  /** The finished turn ended asking the human something. */
+  asksReply: boolean;
   /** Subagents not finished and active within the stall window (they may run in the background). */
   workingAgents: number;
   /** Latest transcript activity across the main agent and its subagents. */
@@ -200,6 +202,6 @@ export function activityFor(f: ActivityFacts): Activity {
     return quietMs > f.stallMs ? ACTIVITY.STALLED : ACTIVITY.WORKING;
   }
   if (f.workingAgents > 0) return ACTIVITY.WORKING;
-  if (f.attention?.kind === ATTENTION_KIND.FINISHED) return ACTIVITY.FINISHED;
+  if (f.attention?.kind === ATTENTION_KIND.FINISHED) return f.asksReply ? ACTIVITY.NEEDS_REPLY : ACTIVITY.FINISHED;
   return ACTIVITY.IDLE;
 }

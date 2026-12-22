@@ -19,45 +19,42 @@ const s = (id: string, activity: SessionView["activity"], notify = true, extra: 
     ...extra,
   }) as SessionView;
 const map = (...list: SessionView[]) => new Map(list.map((x) => [x.sessionId, x]));
-const none = () => false;
 
 describe("transitionNotifications", () => {
   it("says nothing on the first build, so a restart never replays old states", () => {
-    expect(transitionNotifications(null, [s("a", "waiting_permission")], none)).toEqual([]);
+    expect(transitionNotifications(null, [s("a", "waiting_permission")])).toEqual([]);
   });
 
   it("notifies a watched session entering 'needs approval', with the command", () => {
     const next = s("a", "waiting_permission", true, {
       approvals: [{ id: "x", toolName: "Bash", headline: "gh pr merge 482", detail: "{}", questions: null, at: "" }],
     });
-    const [n] = transitionNotifications(map(s("a", "working")), [next], none);
+    const [n] = transitionNotifications(map(s("a", "working")), [next]);
     expect(n).toMatchObject({ title: "Hive · s-a", subtitle: "Needs your approval", message: "gh pr merge 482", urgent: true });
   });
 
   it("stays quiet while the state doesn't change", () => {
-    expect(transitionNotifications(map(s("a", "waiting_permission")), [s("a", "waiting_permission")], none)).toEqual([]);
+    expect(transitionNotifications(map(s("a", "waiting_permission")), [s("a", "waiting_permission")])).toEqual([]);
   });
 
   it("ignores sessions whose checkbox is off", () => {
-    expect(transitionNotifications(map(s("a", "working", false)), [s("a", "finished", false)], none)).toEqual([]);
+    expect(transitionNotifications(map(s("a", "working", false)), [s("a", "finished", false)])).toEqual([]);
   });
 
-  it("covers question, finished and closed", () => {
+  it("calls you only for a question or a reply you owe", () => {
     const subtitles = transitionNotifications(
-      map(s("q", "working"), s("f", "working"), s("c", "idle")),
-      [s("q", "waiting_input"), s("f", "finished"), s("c", "offline")],
-      none,
+      map(s("q", "working"), s("r", "working"), s("f", "working"), s("t", "working"), s("c", "working")),
+      [s("q", "waiting_input"), s("r", "needs_reply"), s("f", "finished"), s("t", "stalled"), s("c", "offline")],
     ).map((n) => n.subtitle);
-    expect(subtitles).toEqual(["Waiting for your answer", "Finished its turn", "Session closed"]);
+    expect(subtitles).toEqual(["Waiting for your answer", "Needs your reply"]);
   });
 
-  it("announces a watched session that ended, unless it was deleted from Hive on purpose", () => {
-    expect(transitionNotifications(map(s("a", "idle")), [], none).map((n) => n.subtitle)).toEqual(["Session ended"]);
-    expect(transitionNotifications(map(s("a", "idle")), [], () => true)).toEqual([]);
+  it("says nothing when a watched session vanishes", () => {
+    expect(transitionNotifications(map(s("a", "idle")), [])).toEqual([]);
   });
 
   it("doesn't notify on going back to work", () => {
-    expect(transitionNotifications(map(s("a", "finished")), [s("a", "working")], none)).toEqual([]);
+    expect(transitionNotifications(map(s("a", "finished")), [s("a", "working")])).toEqual([]);
   });
 });
 

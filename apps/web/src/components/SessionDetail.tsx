@@ -62,7 +62,7 @@ function toolsText(m: ThreadMessage): string {
   return `Used ${total} ${total === 1 ? "tool" : "tools"}: ${list}`;
 }
 
-/** A finished turn waits for your feedback: reply, or dismiss it with "reviewed". */
+/** Yellow when Claude is waiting for your reply, green when it only finished. "Reviewed" dismisses both. */
 function FinishedBanner({ s, now }: { s: SessionView; now: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,18 +72,22 @@ function FinishedBanner({ s, now }: { s: SessionView; now: number }) {
     setBusy(false);
     setError(res.ok ? null : reasonText(res.code));
   };
+  const asks = s.activity === "needs_reply";
+  const tone = asks
+    ? { box: "border-amber-400/25 bg-amber-400/6", dot: "bg-attention", text: "text-amber-200", button: "border-amber-400/30 text-amber-200 hover:bg-amber-400/10" }
+    : { box: "border-emerald-400/25 bg-emerald-400/6", dot: "bg-done", text: "text-emerald-200", button: "border-emerald-400/30 text-emerald-200 hover:bg-emerald-400/10" };
   return (
-    <section aria-label="Finished turn" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/6 px-4 py-3">
-      <span className="size-2 rounded-full bg-attention" />
-      <div className="flex-[1_1_220px] text-[13px] text-amber-200">
-        Finished its turn {s.attention ? ago(s.attention.at, now) : ""}.
+    <section aria-label="Finished turn" className={cn("flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3", tone.box)}>
+      <span className={cn("size-2 rounded-full", tone.dot)} />
+      <div className={cn("flex-[1_1_220px] text-[13px]", tone.text)}>
+        {asks ? "Waiting for your reply since" : "Finished its turn"} {s.attention ? ago(s.attention.at, now) : ""}.
         {error ? <span className="ml-2 text-red-300">{error}</span> : null}
       </div>
       <button
         type="button"
         onClick={() => void review()}
         disabled={busy}
-        className="min-h-9 rounded-[10px] border border-amber-400/30 px-3.5 text-[13px] font-medium text-amber-200 hover:bg-amber-400/10 disabled:opacity-50"
+        className={cn("min-h-9 rounded-[10px] border px-3.5 text-[13px] font-medium disabled:opacity-50", tone.button)}
       >
         {busy ? "Marking…" : "Mark as reviewed"}
       </button>
@@ -178,7 +182,7 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
               </div>
             </section>
           ) : null}
-          {s.activity === "finished" ? <FinishedBanner s={s} now={now} /> : null}
+          {s.activity === "finished" || s.activity === "needs_reply" ? <FinishedBanner s={s} now={now} /> : null}
           <div ref={bottom} />
         </div>
       </div>
