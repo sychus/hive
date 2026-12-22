@@ -11,6 +11,8 @@ export const ACTIVITY = {
   FINISHED: "finished",
   /** Finished its turn asking for a reply or a confirmation. */
   NEEDS_REPLY: "needs_reply",
+  /** Finished its turn asking for a go-ahead on something risky (commit, push, delete…). */
+  NEEDS_CONFIRMATION: "needs_confirmation",
   /** Busy, but nothing written to any transcript for a while: may be hung, worth a look. */
   STALLED: "stalled",
   OFFLINE: "offline",

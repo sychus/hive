@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { asksForReply, lastReply } from "../src/events/asks.ts";
+import { askIn, lastReply } from "../src/events/asks.ts";
 
-describe("asksForReply", () => {
+describe("askIn", () => {
   it.each([
     "Listo el cambio.\n\n¿Lo mergeo a main?",
+    "¿Commiteo y pusheo?",
     "Want me to send this draft to Dana?",
+    "Should I run `git push`?",
+    "Confirmame si borro la rama.",
+  ])("needs your permission: %s", (text) => expect(askIn(text)).toBe("confirmation"));
+
+  it.each([
     "Decime cuál de las dos preferís.",
     "Both options work. Let me know which one.",
     "**¿Arranco?**",
-  ])("asks: %s", (text) => expect(asksForReply(text)).toBe(true));
+    "Commit hecho y pusheado. ¿Querés que agregue tests?",
+  ])("asks: %s", (text) => expect(askIn(text)).toBe("reply"));
 
   it.each([
     "Done: three migrations, all tests green.",
@@ -16,7 +23,7 @@ describe("asksForReply", () => {
     "See https://example.com/search?q=1 and run `rg 'a?'`.",
     "```ts\nconst x = a ? b : c;\n```\nApplied.",
     "Why did it fail? The port was taken.\n\nI freed it.\n\nRestarted.\n\nAll good.",
-  ])("stays quiet: %s", (text) => expect(asksForReply(text)).toBe(false));
+  ])("stays quiet: %s", (text) => expect(askIn(text)).toBe("none"));
 });
 
 describe("lastReply", () => {

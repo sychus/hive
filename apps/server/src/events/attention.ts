@@ -1,5 +1,6 @@
 import { ACTIVITY, ATTENTION_KIND, type Activity, type Attention } from "@hive/contracts";
 import { isObject, str } from "../shared/json.ts";
+import { ASK, type Ask } from "./asks.ts";
 
 /** One line of events.jsonl, as written by scripts/hook.sh. */
 export interface RawHookEvent {
@@ -177,8 +178,8 @@ export interface ActivityFacts {
   /** `status` from the session file: "busy" while the main agent works. */
   rawStatus: string | null;
   attention: Attention | null;
-  /** The finished turn ended asking the human something. */
-  asksReply: boolean;
+  /** What the finished turn ended asking the human for. */
+  ask: Ask;
   /** Subagents not finished and active within the stall window (they may run in the background). */
   workingAgents: number;
   /** Latest transcript activity across the main agent and its subagents. */
@@ -202,6 +203,9 @@ export function activityFor(f: ActivityFacts): Activity {
     return quietMs > f.stallMs ? ACTIVITY.STALLED : ACTIVITY.WORKING;
   }
   if (f.workingAgents > 0) return ACTIVITY.WORKING;
-  if (f.attention?.kind === ATTENTION_KIND.FINISHED) return f.asksReply ? ACTIVITY.NEEDS_REPLY : ACTIVITY.FINISHED;
+  if (f.attention?.kind === ATTENTION_KIND.FINISHED) {
+    if (f.ask === ASK.CONFIRMATION) return ACTIVITY.NEEDS_CONFIRMATION;
+    return f.ask === ASK.REPLY ? ACTIVITY.NEEDS_REPLY : ACTIVITY.FINISHED;
+  }
   return ACTIVITY.IDLE;
 }

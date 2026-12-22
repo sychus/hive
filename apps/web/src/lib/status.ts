@@ -41,11 +41,10 @@ export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
   [ACTIVITY.WAITING_INPUT]: {
     label: "Waiting for your answer",
     detail: "Waiting for your answer",
-    dot: "bg-critical animate-ring-critical",
-    text: "text-red-300",
-    chip: "bg-red-400/12 text-red-300",
+    dot: "bg-attention animate-ring-attention",
+    text: "text-amber-300",
+    chip: "bg-amber-400/12 text-amber-300",
     needsYou: true,
-    critical: true,
   },
   // Busy with nothing written for a while: possibly hung. Visible, but it isn't asking you anything.
   [ACTIVITY.STALLED]: {
@@ -63,6 +62,15 @@ export const ACTIVITY_STYLE: Record<Activity, ActivityStyle> = {
     text: "text-emerald-300",
     chip: "bg-emerald-400/12 text-emerald-300",
     needsYou: false,
+  },
+  [ACTIVITY.NEEDS_CONFIRMATION]: {
+    label: "Needs your confirmation",
+    detail: "Waiting for your go-ahead",
+    dot: "bg-critical animate-ring-critical",
+    text: "text-red-300",
+    chip: "bg-red-400/12 text-red-300",
+    needsYou: true,
+    critical: true,
   },
   // Claude asked and stopped: yours until you reply or mark it as reviewed.
   [ACTIVITY.NEEDS_REPLY]: {

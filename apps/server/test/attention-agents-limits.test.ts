@@ -62,7 +62,7 @@ describe("attention", () => {
   const NOW = Date.parse("2026-12-03T12:00:00.000Z");
   const STALL = 20 * 60_000;
   const facts = (over: Partial<Parameters<typeof activityFor>[0]>) => ({
-    online: true, rawStatus: "idle", attention: null, asksReply: false, workingAgents: 0, lastActivityAt: "2026-12-03T11:59:00.000Z", nowMs: NOW, stallMs: STALL, ...over,
+    online: true, rawStatus: "idle", attention: null, ask: "none", workingAgents: 0, lastActivityAt: "2026-12-03T11:59:00.000Z", nowMs: NOW, stallMs: STALL, ...over,
   });
   const permission = { kind: "permission" as const, message: "", at: "" };
   const input = { kind: "input" as const, message: "", at: "" };
@@ -77,7 +77,8 @@ describe("attention", () => {
     ["busy, quiet for 19 min is still working", facts({ rawStatus: "busy", lastActivityAt: "2026-12-03T11:41:00.000Z" }), "working"],
     ["main agent stopped but background subagents work", facts({ attention: finished, workingAgents: 2 }), "working"],
     ["finished its turn", facts({ attention: finished }), "finished"],
-    ["finished asking you something", facts({ attention: finished, asksReply: true }), "needs_reply"],
+    ["finished asking you something", facts({ attention: finished, ask: "reply" }), "needs_reply"],
+    ["finished asking to push", facts({ attention: finished, ask: "confirmation" }), "needs_confirmation"],
     ["idle", facts({}), "idle"],
   ])("activity: %s", (_label, f, expected) => {
     expect(activityFor(f)).toBe(expected);

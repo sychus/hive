@@ -48,7 +48,7 @@ pnpm demo         # open http://127.0.0.1:5174
 
 ### Answer your agents without switching windows
 
-- **"Need you" first.** Red: blocked on a permission or an answer, listed first with the exact command. Yellow: it ended its turn asking you for a reply or a confirmation. Nothing else calls you.
+- **"Need you" first.** Red: it needs your explicit permission (a tool permission, or a go-ahead to commit, push, delete and the like), listed first. Yellow: a question, a plan or options to choose. Nothing else calls you.
 - **Approve or deny** a permission prompt from its card. The terminal shows it too: whoever answers first wins.
 - **Answer questions** Claude asks you (`AskUserQuestion`), single or multiple choice.
 - **Message a session** from the panel, with guards so a message never answers a dialog by accident.

@@ -62,7 +62,7 @@ function toolsText(m: ThreadMessage): string {
   return `Used ${total} ${total === 1 ? "tool" : "tools"}: ${list}`;
 }
 
-/** Yellow when Claude is waiting for your reply, green when it only finished. "Reviewed" dismisses both. */
+/** Red for a risky go-ahead, yellow for a reply, green when it only finished. "Reviewed" dismisses all. */
 function FinishedBanner({ s, now }: { s: SessionView; now: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,14 +73,16 @@ function FinishedBanner({ s, now }: { s: SessionView; now: number }) {
     setError(res.ok ? null : reasonText(res.code));
   };
   const asks = s.activity === "needs_reply";
-  const tone = asks
+  const tone = s.activity === "needs_confirmation"
+    ? { box: "border-red-400/25 bg-red-400/6", dot: "bg-critical", text: "text-red-200", button: "border-red-400/30 text-red-200 hover:bg-red-400/10" }
+    : asks
     ? { box: "border-amber-400/25 bg-amber-400/6", dot: "bg-attention", text: "text-amber-200", button: "border-amber-400/30 text-amber-200 hover:bg-amber-400/10" }
     : { box: "border-emerald-400/25 bg-emerald-400/6", dot: "bg-done", text: "text-emerald-200", button: "border-emerald-400/30 text-emerald-200 hover:bg-emerald-400/10" };
   return (
     <section aria-label="Finished turn" className={cn("flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3", tone.box)}>
       <span className={cn("size-2 rounded-full", tone.dot)} />
       <div className={cn("flex-[1_1_220px] text-[13px]", tone.text)}>
-        {asks ? "Waiting for your reply since" : "Finished its turn"} {s.attention ? ago(s.attention.at, now) : ""}.
+        {s.activity === "needs_confirmation" ? "Waiting for your confirmation since" : asks ? "Waiting for your reply since" : "Finished its turn"} {s.attention ? ago(s.attention.at, now) : ""}.
         {error ? <span className="ml-2 text-red-300">{error}</span> : null}
       </div>
       <button
@@ -165,15 +167,15 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
           )}
 
           {s.approvals.length === 0 && s.attention && attention && s.attention.kind !== "finished" ? (
-            <section aria-label="Pending decision" className="mt-1 flex flex-col gap-3 rounded-2xl border border-red-400/40 bg-gradient-to-b from-red-400/10 to-red-400/3 px-5 py-4.5">
+            <section aria-label="Pending decision" className={cn("mt-1 flex flex-col gap-3 rounded-2xl border bg-gradient-to-b px-5 py-4.5", s.attention.kind === "permission" ? "border-red-400/40 from-red-400/10 to-red-400/3" : "border-amber-400/40 from-amber-400/10 to-amber-400/3")}>
               <div className="flex items-center gap-2.5">
-                <span className="size-[9px] animate-ring-critical rounded-full bg-critical" />
-                <span className="text-xs font-semibold tracking-wider text-critical">{attention.tag}</span>
-                <span className="ml-auto font-mono text-[11px] text-red-200/60">{ago(s.attention.at, now)}</span>
+                <span className={cn("size-[9px] rounded-full", s.attention.kind === "permission" ? "animate-ring-critical bg-critical" : "animate-ring-attention bg-attention")} />
+                <span className={cn("text-xs font-semibold tracking-wider", s.attention.kind === "permission" ? "text-critical" : "text-attention")}>{attention.tag}</span>
+                <span className="ml-auto font-mono text-[11px] text-zinc-400">{ago(s.attention.at, now)}</span>
               </div>
               <div className="text-[17px] font-semibold tracking-tight">{attention.title}</div>
               {s.attention.message ? (
-                <div className="rounded-[10px] border border-white/8 bg-zinc-950 px-3 py-2.5 font-mono text-[13px] text-red-200">{s.attention.message}</div>
+                <div className="rounded-[10px] border border-white/8 bg-zinc-950 px-3 py-2.5 font-mono text-[13px] text-zinc-200">{s.attention.message}</div>
               ) : null}
               <div className="text-[13px] leading-relaxed text-zinc-300">
                 {s.attention.kind === "permission"
@@ -182,7 +184,7 @@ export function SessionDetail({ s, now }: { s: SessionView; now: number }) {
               </div>
             </section>
           ) : null}
-          {s.activity === "finished" || s.activity === "needs_reply" ? <FinishedBanner s={s} now={now} /> : null}
+          {s.activity === "finished" || s.activity === "needs_reply" || s.activity === "needs_confirmation" ? <FinishedBanner s={s} now={now} /> : null}
           <div ref={bottom} />
         </div>
       </div>

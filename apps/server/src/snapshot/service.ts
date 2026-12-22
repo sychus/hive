@@ -8,7 +8,7 @@ import { readAgents } from "../agents/tracker.ts";
 import { HOOK_MARKER, TEE_MARKER, config } from "../config.ts";
 import { activityFor, deriveAttention, dialogState, type ActivityOf, type DialogState } from "../events/attention.ts";
 import { dialogBlock } from "../actions/preflight.ts";
-import { asksForReply, lastReply } from "../events/asks.ts";
+import { askIn, lastReply } from "../events/asks.ts";
 import { EventStore } from "../events/store.ts";
 import { gitInfo } from "../git/git.ts";
 import { mergeLimits, readStatuslineRecords } from "../limits/limits.ts";
@@ -194,7 +194,8 @@ export class SnapshotService {
     // A request waiting for a click in Hive is the strongest signal of all.
     const first = approvals.find((a) => !a.questions) ?? approvals[0];
     const attention = first
-      ? { kind: first.questions ? ATTENTION_KIND.INPUT : ATTENTION_KIND.PERMISSION, message: first.headline, at: first.at }
+      ? // A plan to approve is something to read and answer, not a risky action.
+        { kind: first.questions || first.toolName === "ExitPlanMode" ? ATTENTION_KIND.INPUT : ATTENTION_KIND.PERMISSION, message: first.headline, at: first.at }
       : s.online
         ? withoutReviewed(pending, await this.acks.get(s.sessionId))
         : null;
@@ -207,7 +208,7 @@ export class SnapshotService {
       online: s.online,
       rawStatus: s.status,
       attention,
-      asksReply: asksForReply(lastReply(summary?.thread ?? []) ?? ""),
+      ask: askIn(lastReply(summary?.thread ?? []) ?? ""),
       workingAgents: agents.filter((a) => a.state !== AGENT_STATE.DONE && a.lastActivityAt && nowMs - Date.parse(a.lastActivityAt) < config.stallMs).length,
       lastActivityAt,
       nowMs,
