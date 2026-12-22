@@ -62,7 +62,7 @@ describe("attention", () => {
   const NOW = Date.parse("2026-12-03T12:00:00.000Z");
   const STALL = 20 * 60_000;
   const facts = (over: Partial<Parameters<typeof activityFor>[0]>) => ({
-    online: true, rawStatus: "idle", attention: null, ask: "none", workingAgents: 0, lastActivityAt: "2026-12-03T11:59:00.000Z", nowMs: NOW, stallMs: STALL, ...over,
+    online: true, rawStatus: "idle", attention: null, ask: "none" as "none" | "reply" | "confirmation", workingAgents: 0, lastActivityAt: "2026-12-03T11:59:00.000Z", nowMs: NOW, stallMs: STALL, ...over,
   });
   const permission = { kind: "permission" as const, message: "", at: "" };
   const input = { kind: "input" as const, message: "", at: "" };
