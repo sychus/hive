@@ -205,6 +205,35 @@ Both are optional. Without `prefixes`, any `ABC-123` counts except shapes that n
 tickets (`UTF-8`, `SHA-256`...). Without `url`, keys aren't links. Changes apply on the next
 refresh, no restart. A ticket pinned by hand in the status card always wins.
 
+### Ticket status from Jira (optional)
+
+Add a `jira` section and Hive shows where the ticket stands, exactly as Jira names it
+("Backlog", "In Progress", "RTA - OTS"...), under the ticket key in the status card:
+
+```json
+{
+  "tickets": {
+    "jira": {
+      "site": "https://your-company.atlassian.net",
+      "email": "you@your-company.com",
+      "tokenFile": "~/.claude/hive/jira-token"
+    }
+  }
+}
+```
+
+Create an API token (id.atlassian.com → Security → API tokens), put it alone on the first line
+of that file and `chmod 600` it. The token lives in its own file on purpose: `config.json` is
+the one people paste into bug reports.
+
+- **Opt-in.** Without `jira`, Hive makes no network call at all. With it, only ticket keys are
+  sent, only to your site, in a read-only search; the token goes only in the auth header.
+- **Never in the way.** Statuses refresh in the background about once a minute. If Jira fails
+  (wrong token, offline), Hive keeps the last status, pauses a minute and logs why once.
+- **Colors come from Jira's category**, not from the name of your statuses: grey for to-do,
+  violet for in progress, green for done. Never red or yellow: those mean "Hive needs you".
+- Jira Cloud with a plain (unscoped) API token. Jira Server/Data Center isn't supported.
+
 ## Development
 
 ```bash

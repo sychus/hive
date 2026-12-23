@@ -1,5 +1,6 @@
 import { stat, readFile } from "node:fs/promises";
 import { isObject, str, type JsonObject } from "../shared/json.ts";
+import { parseJiraConfig, type JiraConfig } from "./jira.ts";
 
 /**
  * Which ticket a session is working on, so a person running many sessions doesn't lose track.
@@ -24,6 +25,8 @@ export interface TicketConfig {
   prefixes: string[] | null;
   /** Link template with {key}, e.g. "https://acme.atlassian.net/browse/{key}". null = no link. */
   url: string | null;
+  /** Access to Jira Cloud for the ticket's status. Absent = no network call is ever made. */
+  jira?: JiraConfig;
 }
 
 export const NO_CONFIG: TicketConfig = { prefixes: null, url: null };
@@ -106,7 +109,8 @@ export function parseTicketConfig(raw: unknown): TicketConfig {
   const prefixes = Array.isArray(t.prefixes)
     ? t.prefixes.filter((p): p is string => typeof p === "string").map((p) => p.trim().toUpperCase()).filter((p) => PREFIX.test(p))
     : null;
-  return { prefixes: prefixes && prefixes.length > 0 ? prefixes : null, url: str(t.url) };
+  const jira = parseJiraConfig(t.jira);
+  return { prefixes: prefixes && prefixes.length > 0 ? prefixes : null, url: str(t.url), ...(jira ? { jira } : {}) };
 }
 
 /**

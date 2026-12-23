@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { AGENT_STATE, ATTENTION_KIND, REASON, TICKET_SOURCE, type SessionTicket, type Attention, type ReasonCode, type HookEvent, type SessionView, type Snapshot } from "@hive/contracts";
 import type { AckStore, HiddenStore, TicketStore, WatchStore } from "../actions/store.ts";
 import { TicketConfigFile, branchTicket, latestTicket, ticketUrl, type TicketConfig } from "../tickets/tickets.ts";
+import { TicketStatusCache } from "../tickets/status.ts";
 import { routeNotification, showNotification, transitionNotifications, type DesktopNotification } from "../notifications/notify.ts";
 import type { ApprovalStore } from "../approvals/store.ts";
 import { readAgents } from "../agents/tracker.ts";
@@ -77,6 +78,8 @@ export class SnapshotService {
     return (agentId: string | null) => this.resolved.get(`${sessionId}|${agentId ?? "main"}`) ?? null;
   }
   private ticketConfig = new TicketConfigFile(config.paths.configFile);
+  /** Where each ticket stands in Jira; idle (no network) unless config.json has a `tickets.jira` section. */
+  private ticketStatus = new TicketStatusCache();
   private terminalPersistent = false;
 
   /** Set once at startup, when main.ts knows which terminal backend it got. */
@@ -164,11 +167,15 @@ export class SnapshotService {
   /** Pinned by hand wins; then the latest ticket typed in a prompt; then the git branch. */
   private async ticketFor(sessionId: string, mentions: { key: string; at: string | null }[], branch: string | null, cfg: TicketConfig): Promise<SessionTicket | null> {
     const pinned = await this.tickets.get(sessionId);
-    if (pinned) return { key: pinned, source: TICKET_SOURCE.PINNED, url: ticketUrl(pinned, cfg) };
+    if (pinned) return this.ticketOf(pinned, TICKET_SOURCE.PINNED, cfg);
     const typed = latestTicket(mentions, cfg);
-    if (typed) return { key: typed, source: TICKET_SOURCE.PROMPT, url: ticketUrl(typed, cfg) };
+    if (typed) return this.ticketOf(typed, TICKET_SOURCE.PROMPT, cfg);
     const fromBranch = branchTicket(branch, cfg);
-    return fromBranch ? { key: fromBranch, source: TICKET_SOURCE.BRANCH, url: ticketUrl(fromBranch, cfg) } : null;
+    return fromBranch ? this.ticketOf(fromBranch, TICKET_SOURCE.BRANCH, cfg) : null;
+  }
+
+  private ticketOf(key: string, source: SessionTicket["source"], cfg: TicketConfig): SessionTicket {
+    return { key, source, url: ticketUrl(key, cfg), status: this.ticketStatus.get(key, cfg.jira) };
   }
 
   private async view(s: LiveSession, statuslineCostUsd: number | null, ticketConfig: TicketConfig): Promise<SessionView> {

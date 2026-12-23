@@ -157,7 +157,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
   const sessions: SessionView[] = [
     base(now, {
       name: "reviewer",
-      ticket: { key: "WEB-482", source: "prompt", url: "https://example.atlassian.net/browse/WEB-482" },
+      ticket: { key: "WEB-482", source: "prompt", url: "https://example.atlassian.net/browse/WEB-482", status: { name: "In Progress", category: "in-progress" } },
       pid: 41210,
       notify: true,
       cwd: "/Users/you/code/web-dashboard",
@@ -194,7 +194,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     }),
     base(now, {
       name: "api-gateway",
-      ticket: { key: "PAY-2031", source: "branch", url: "https://example.atlassian.net/browse/PAY-2031" },
+      ticket: { key: "PAY-2031", source: "branch", url: "https://example.atlassian.net/browse/PAY-2031", status: { name: "RTA - OTS", category: "in-progress" } },
       pid: 38112,
       notify: true,
       cwd: "/Users/you/code/payments-api",
@@ -231,7 +231,7 @@ export function demoSnapshot(now: number, tick: number): Snapshot {
     }),
     base(now, {
       name: "docs-writer",
-      ticket: { key: "DS-118", source: "pinned", url: "https://example.atlassian.net/browse/DS-118" },
+      ticket: { key: "DS-118", source: "pinned", url: "https://example.atlassian.net/browse/DS-118", status: { name: "Backlog", category: "todo" } },
       pid: 39877,
       cwd: "/Users/you/code/design-system",
       git: { repoName: "design-system", repoRoot: "/Users/you/code/design-system", branch: "docs/tokens-v2" },

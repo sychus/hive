@@ -1,9 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import type { SessionTicket } from "@hive/contracts";
+import type { SessionTicket, TicketStatus } from "@hive/contracts";
 import { setTicket } from "../lib/actions";
 import { reasonText } from "../lib/reasons";
 
 const SOURCE_LABEL = { pinned: "pinned", prompt: "from your prompt", branch: "from branch" } as const;
+
+/**
+ * Colors by the tracker's own category, never by the status's name (your workflow's names are
+ * yours). Deliberately no red or yellow: those two mean "Hive needs you" everywhere else.
+ */
+const STATUS_STYLE = {
+  todo: "bg-zinc-400/15 text-zinc-300",
+  "in-progress": "bg-violet-400/15 text-violet-300",
+  done: "bg-emerald-400/15 text-emerald-300",
+} as const;
+
+/** The status exactly as the tracker names it ("Backlog", "In Progress", "RTA - OTS"...). */
+export function TicketStatusChip({ status, className }: { status: TicketStatus | null; className?: string }) {
+  if (!status) return null;
+  const style = status.category ? STATUS_STYLE[status.category] : STATUS_STYLE.todo;
+  return (
+    <span className={`flex-none rounded-md px-1.5 py-px text-[11px] font-medium ${style} ${className ?? ""}`} title={`Ticket status: ${status.name}`}>
+      {status.name}
+    </span>
+  );
+}
 
 /** A ticket key, as a link when the user configured one. */
 export function TicketKey({ ticket, className }: { ticket: SessionTicket; className?: string }) {
@@ -84,6 +105,7 @@ export function TicketRow({ sessionId, ticket }: { sessionId: string; ticket: Se
         {ticket ? (
           <>
             <TicketKey ticket={ticket} className="text-[13px] font-medium text-sky-300" />
+            <TicketStatusChip status={ticket.status} className="mt-1" />
             <span className="text-[11px] text-zinc-500">{SOURCE_LABEL[ticket.source]}</span>
           </>
         ) : (

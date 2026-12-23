@@ -227,6 +227,18 @@ export interface Integrations {
 export const TICKET_SOURCE = { PINNED: "pinned", PROMPT: "prompt", BRANCH: "branch" } as const;
 export type TicketSource = (typeof TICKET_SOURCE)[keyof typeof TICKET_SOURCE];
 
+/** The broad kind of a tracker status, so the UI can color it without knowing your workflow's names. */
+export const TICKET_STATUS_CATEGORY = { TODO: "todo", IN_PROGRESS: "in-progress", DONE: "done" } as const;
+export type TicketStatusCategory = (typeof TICKET_STATUS_CATEGORY)[keyof typeof TICKET_STATUS_CATEGORY];
+
+/** Where a ticket stands in your tracker right now ("Code Review", "Done"...). */
+export interface TicketStatus {
+  /** The status as your tracker names it. */
+  name: string;
+  /** null when the tracker's category isn't one of the three above. */
+  category: TicketStatusCategory | null;
+}
+
 /** The ticket a session is working on. */
 export interface SessionTicket {
   key: string;
@@ -234,6 +246,8 @@ export interface SessionTicket {
   source: TicketSource;
   /** From your config's link template; null without one. */
   url: string | null;
+  /** From your tracker, when you configured access; null without it or until the first lookup lands. */
+  status: TicketStatus | null;
 }
 
 /** One tab of the embedded terminal (a session in Hive's own tmux). */

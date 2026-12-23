@@ -62,7 +62,7 @@ function RowButton({ s, selected, onSelect, now }: Omit<RowProps, "onDelete">) {
         <span className="flex items-center gap-1.5">
           <span className="truncate text-sm font-semibold">{s.name}</span>
           {s.ticket ? (
-            <span className="flex-none rounded-md bg-sky-400/12 px-1.5 py-px font-mono text-[11px] text-sky-300" title={`Working on ${s.ticket.key}`}>
+            <span className="flex-none rounded-md bg-sky-400/12 px-1.5 py-px font-mono text-[11px] text-sky-300" title={s.ticket.status ? `Working on ${s.ticket.key} · ${s.ticket.status.name}` : `Working on ${s.ticket.key}`}>
               {s.ticket.key}
             </span>
           ) : null}
