@@ -1,4 +1,4 @@
-import { REASON, type ActionResponse, type QuestionAnswers } from "@hive/contracts";
+import { REASON, type ActionResponse, type AttachmentUpload, type QuestionAnswers } from "@hive/contracts";
 
 /**
  * Writes always go as JSON: the server requires it (plus our Origin) to block cross-site POSTs.
@@ -19,8 +19,18 @@ async function post(path: string, body: unknown): Promise<ActionResponse> {
   }
 }
 
-export const sendMessage = (sessionId: string, text: string) =>
-  post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, { text });
+export const sendMessage = (sessionId: string, text: string, attachments: AttachmentUpload[] = []) =>
+  post(`/api/sessions/${encodeURIComponent(sessionId)}/message`, attachments.length ? { text, attachments } : { text });
+
+/** File → base64 without the `data:…;base64,` prefix. */
+export function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
 
 export const decideApproval = (sessionId: string, approvalId: string, decision: "allow" | "deny", answers?: QuestionAnswers) =>
   post(`/api/sessions/${encodeURIComponent(sessionId)}/approvals/${encodeURIComponent(approvalId)}`, answers ? { decision, answers } : { decision });

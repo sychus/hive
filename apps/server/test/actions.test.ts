@@ -55,7 +55,7 @@ describe("CSRF guard on write routes", () => {
   it("lets our own UI through", async () => {
     const res = await app.request(post(`/api/sessions/${ID}/message`, { origin: "http://localhost:5173", "content-type": "application/json" }));
     expect(res.status).toBe(200);
-    expect(ok.sendMessage).toHaveBeenCalledWith(ID, "hola");
+    expect(ok.sendMessage).toHaveBeenCalledWith(ID, "hola", undefined);
   });
 
   it("rejects malformed session ids", async () => {

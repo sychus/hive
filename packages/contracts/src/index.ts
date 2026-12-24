@@ -70,8 +70,25 @@ export const REASON = {
   NAME_MISMATCH: "name_mismatch",
   NOT_CLAUDE: "not_claude",
   KILL_FAILED: "kill_failed",
+  BAD_ATTACHMENT: "bad_attachment",
+  TOO_MANY_ATTACHMENTS: "too_many_attachments",
+  ATTACHMENT_TOO_BIG: "attachment_too_big",
+  ATTACHMENT_SAVE_FAILED: "attachment_save_failed",
 } as const;
 export type ReasonCode = (typeof REASON)[keyof typeof REASON];
+
+/** Limits for files attached to a message. Shared so the page refuses before uploading. */
+export const ATTACHMENT_LIMITS = {
+  MAX_FILES: 5,
+  MAX_FILE_BYTES: 8 * 1024 * 1024,
+  MAX_TOTAL_BYTES: 20 * 1024 * 1024,
+} as const;
+
+/** A file sent with a message: its name and its bytes as base64 (the write guard requires JSON). */
+export interface AttachmentUpload {
+  name: string;
+  data: string;
+}
 
 export interface TokenUsage {
   input: number;

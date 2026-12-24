@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { REASON, type ActionResponse, type NotificationEvent, type Snapshot } from "@hive/contracts";
 import { GUARD, checkWrite } from "../actions/guard.ts";
@@ -10,7 +11,7 @@ import type { SnapshotService } from "../snapshot/service.ts";
 
 /** What the HTTP layer needs from the action service (lets tests inject a fake). */
 export interface Actions {
-  sendMessage(sessionId: string, text: unknown): Promise<ActionResult>;
+  sendMessage(sessionId: string, text: unknown, attachments?: unknown): Promise<ActionResult>;
   markReviewed(sessionId: string): Promise<ActionResult>;
   waitForApproval(sessionId: string, toolName: string, input: unknown, signal: AbortSignal, agentId?: string | null): Promise<Verdict | null>;
   decideApproval(sessionId: string, approvalId: string, decision: unknown, answers?: unknown): Promise<ActionResult>;
@@ -85,12 +86,19 @@ export function createApp(
       ? Response.json({ ok: true, deleted: result.deleted } satisfies ActionResponse)
       : Response.json({ ok: false, code: result.code } satisfies ActionResponse, { status: result.status });
 
-  app.post("/api/sessions/:id/message", async (c) => {
+  // Room for the allowed files as base64 (~4/3 of 20 MB) plus the text; anything bigger is cut off.
+  const messageBodyLimit = bodyLimit({
+    maxSize: 32 * 1024 * 1024,
+    onError: (c) => c.json({ ok: false, code: REASON.ATTACHMENT_TOO_BIG } satisfies ActionResponse, 413),
+  });
+
+  app.post("/api/sessions/:id/message", messageBodyLimit, async (c) => {
     const id = c.req.param("id");
     if (!SESSION_ID.test(id)) return c.json({ ok: false, code: REASON.INVALID_SESSION } satisfies ActionResponse, 400);
     const body: unknown = await c.req.json().catch(() => null);
-    const text = body && typeof body === "object" && "text" in body ? body.text : undefined;
-    return respond(await actions.sendMessage(id, text));
+    const text = isObject(body) && "text" in body ? body.text : undefined;
+    const attachments = isObject(body) ? body.attachments : undefined;
+    return respond(await actions.sendMessage(id, text, attachments));
   });
 
   app.post("/api/sessions/:id/approvals/:approvalId", async (c) => {

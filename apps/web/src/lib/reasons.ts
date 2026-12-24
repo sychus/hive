@@ -28,6 +28,10 @@ const TEXT: Record<ReasonCode, string> = {
   [REASON.NAME_MISMATCH]: "The name you typed doesn't match the session's name.",
   [REASON.NOT_CLAUDE]: "That process isn't Claude Code anymore, so Hive won't stop it.",
   [REASON.KILL_FAILED]: "The process didn't stop. Close it from its terminal.",
+  [REASON.BAD_ATTACHMENT]: "One of the attached files couldn't be read.",
+  [REASON.TOO_MANY_ATTACHMENTS]: "Too many files: attach up to 5 per message.",
+  [REASON.ATTACHMENT_TOO_BIG]: "A file is too big: 8 MB each, 20 MB in total.",
+  [REASON.ATTACHMENT_SAVE_FAILED]: "Hive couldn't save the attached files.",
 };
 
 export const reasonText = (code: ReasonCode | undefined | null): string =>

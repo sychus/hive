@@ -7,6 +7,7 @@ import { readSessions } from "../sessions/registry.ts";
 import type { TerminalAdapter } from "./iterm.ts";
 import { onlyShellsInForeground, parsePsProcess, planDelete } from "./delete.ts";
 import { parseProcessFacts, preflightSend } from "./preflight.ts";
+import { decodeAttachments, pruneUploads, saveAttachments, withAttachmentPaths } from "./attachments.ts";
 import { sanitizeMessage } from "./sanitize.ts";
 import { AckStore, HiddenStore, TicketStore, WatchStore, audit } from "./store.ts";
 import { isTicketKey } from "../tickets/tickets.ts";
@@ -46,8 +47,12 @@ export interface ActionDeps {
 export class ActionService {
   constructor(private readonly deps: ActionDeps) {}
 
-  async sendMessage(sessionId: string, rawText: unknown): Promise<ActionResult> {
-    const clean = sanitizeMessage(rawText);
+  async sendMessage(sessionId: string, rawText: unknown, rawAttachments?: unknown): Promise<ActionResult> {
+    const decoded = decodeAttachments(rawAttachments);
+    if (!decoded.ok) return { ok: false, status: 400, code: decoded.code };
+    // Files alone are a valid message: the text then defaults to "look at the attached files".
+    const onlyFiles = decoded.files.length > 0 && (rawText === undefined || (typeof rawText === "string" && rawText.trim() === ""));
+    const clean = onlyFiles ? ({ ok: true, text: "" } as const) : sanitizeMessage(rawText);
     if (!clean.ok) return { ok: false, status: 400, code: clean.code };
 
     const sessions = await readSessions(config.paths.sessionsDir);
@@ -61,12 +66,27 @@ export class ActionService {
       return { ok: false, status: session ? 409 : 404, code: check.code };
     }
 
-    const sent = await this.deps.adapter.send(check.tty, clean.text);
+    // Files hit the disk only after the send is allowed, so a refused message leaves nothing behind.
+    let saved: Awaited<ReturnType<typeof saveAttachments>> | null = null;
+    if (decoded.files.length > 0) {
+      try {
+        await pruneUploads(config.paths.uploadsDir);
+        saved = await saveAttachments(config.paths.uploadsDir, sessionId, decoded.files);
+      } catch {
+        await audit(config.paths.auditFile, { action: "message", sessionId, result: "failed", detail: REASON.ATTACHMENT_SAVE_FAILED });
+        return { ok: false, status: 502, code: REASON.ATTACHMENT_SAVE_FAILED };
+      }
+    }
+
+    const line = withAttachmentPaths(clean.text, saved?.paths ?? []);
+    const sent = await this.deps.adapter.send(check.tty, line);
+    if (!sent.ok) await saved?.remove();
     await audit(config.paths.auditFile, {
       action: "message",
       sessionId,
       result: sent.ok ? "sent" : "failed",
-      detail: sent.ok ? `${clean.text.length} chars` : sent.code,
+      // Names are never logged: only how many files went with it.
+      detail: sent.ok ? `${clean.text.length} chars, ${decoded.files.length} files` : sent.code,
     });
     this.deps.refresh();
     return sent.ok ? { ok: true } : { ok: false, status: 502, code: sent.code };

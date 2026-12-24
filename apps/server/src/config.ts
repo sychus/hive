@@ -46,6 +46,8 @@ export const config = {
     hiddenFile: join(dataDir, "hidden.json"),
     watchedFile: join(dataDir, "watched.json"),
     ticketsFile: join(dataDir, "tickets.json"),
+    /** Files attached to messages, one folder per session. Pruned after a week. */
+    uploadsDir: join(dataDir, "uploads"),
     /** The user's own settings (ticket prefixes and link). Re-read when it changes. */
     configFile: join(dataDir, "config.json"),
   },
